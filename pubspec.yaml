@@ -1,0 +1,86 @@
+name: sasta_bazar
+description: A complete Flutter E-commerce App with User and Admin panels
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  
+  # Firebase - Updated to latest compatible versions
+  firebase_core: ^4.1.0
+  firebase_auth: ^6.0.2
+  cloud_firestore: ^6.0.1
+  firebase_messaging: ^16.0.1
+  firebase_analytics: ^12.0.1
+  
+  # State Management
+  provider: ^6.1.1
+  
+  # Routing
+  go_router: ^12.1.3
+  
+  # UI & Design
+  cupertino_icons: ^1.0.2
+  google_fonts: ^6.1.0
+  cached_network_image: ^3.3.0
+  shimmer: ^3.0.0
+  
+  # Image & Media
+  image_picker: ^1.0.4
+  video_player: ^2.8.1
+  chewie: ^1.7.4
+  
+  # Utils
+  intl: ^0.18.1
+  uuid: ^4.2.1
+  shared_preferences: ^2.2.2
+  url_launcher: ^6.2.2
+  permission_handler: ^11.1.0
+  
+  # Local Storage
+  hive: ^2.2.3
+  hive_flutter: ^1.1.0
+  path_provider: ^2.1.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
+  flutter_launcher_icons: ^0.13.1
+
+flutter:
+  uses-material-design: true
+  
+  assets:
+    - assets/images/
+    - assets/icons/
+    - assets/images/sasta_bazar_logo.png
+
+# Flutter Launcher Icons configuration
+flutter_launcher_icons:
+  android: true
+  ios: true
+  # Use padded foreground image to prevent cropping
+  image_path_android: "assets/images/app_icon_foreground.png"
+  image_path_ios: "assets/images/app_icon_foreground.png"
+  min_sdk_android: 21
+  adaptive_icon_background: "#000000"
+  adaptive_icon_foreground: "assets/images/app_icon_foreground.png"
+  # More aggressive padding to ensure complete logo visibility
+  adaptive_icon_padding: 40
+  web:
+    generate: true
+    image_path: "assets/images/sasta_bazar_logo.png"
+    background_color: "#000000"
+    theme_color: "#000000"
+  windows:
+    generate: true
+    image_path: "assets/images/sasta_bazar_logo.png"
+    icon_size: 48
+  macos:
+    generate: true
+    image_path: "assets/images/sasta_bazar_logo.png"

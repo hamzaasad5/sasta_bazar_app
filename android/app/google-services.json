@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "508364122173",
+    "project_id": "sasta-bazar-by-nabeela-adnan",
+    "storage_bucket": "sasta-bazar-by-nabeela-adnan.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:508364122173:android:5a27b9241cf85d82dba254",
+        "android_client_info": {
+          "package_name": "com.example.ecommerce_flutter_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD_km1BPUc4-VMHsppaWUasCbha_4Annes"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:508364122173:android:68900487f0c09fd2dba254",
+        "android_client_info": {
+          "package_name": "com.sastabazar.sastabazar_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD_km1BPUc4-VMHsppaWUasCbha_4Annes"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
