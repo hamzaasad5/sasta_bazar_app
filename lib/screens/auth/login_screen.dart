@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/providers/auth_provider.dart';
+import '../../core/routes/app_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/login_logo_widget.dart';
 
@@ -165,9 +166,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                 );
                                 if (error == null && mounted) {
                                   if (authProvider.isAdmin) {
-                                    context.go('/admin/dashboard');
+                                    context.push(AppRoutesConst.adminDashboard);
                                   } else {
-                                    context.go('/home');
+                                    context.push(AppRoutesConst.home);
                                   }
                                 } else if (error != null && mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(
@@ -236,7 +237,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           AppTheme.bodyStyle.copyWith(color: Colors.grey[400]),
                     ),
                     TextButton(
-                      onPressed: () => context.go('/register'),
+                      onPressed: () => context.push(AppRoutesConst.register),
                       child: const Text(
                         'Sign Up',
                         style: TextStyle(

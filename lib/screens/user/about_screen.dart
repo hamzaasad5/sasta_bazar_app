@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../../core/routes/app_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_bar_logo_widget.dart';
 
@@ -18,7 +19,7 @@ class AboutScreen extends StatelessWidget {
         title: const AppBarLogoWidget(),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () => context.go('/profile'),
+          onPressed: () => context.push(AppRoutesConst.profile),
         ),
       ),
       body: SingleChildScrollView(

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:sasta_bazar/core/routes/app_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/services/image_storage_service.dart';
 import '../../core/services/firebase_service.dart';
@@ -55,7 +56,7 @@ class _BannerManagementScreenState extends State<BannerManagementScreen> {
         ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => context.go('/admin/dashboard'),
+          onPressed: () => context.push(AppRoutesConst.adminDashboard),
         ),
         actions: [
           IconButton(

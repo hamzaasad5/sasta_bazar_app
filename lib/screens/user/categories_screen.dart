@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../../core/providers/category_provider.dart';
+import '../../core/routes/app_router.dart';
 import '../../core/theme/app_theme.dart';
 
 class CategoriesScreen extends StatelessWidget {
@@ -18,7 +19,7 @@ class CategoriesScreen extends StatelessWidget {
         title: const Text('Categories'),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () => context.go('/home'),
+          onPressed: () => context.push(AppRoutesConst.home),
         ),
       ),
       body: Consumer<CategoryProvider>(
@@ -80,7 +81,7 @@ class CategoriesScreen extends StatelessWidget {
     return GestureDetector(
       onTap: () {
         // Navigate to products filtered by category
-        context.go('/products?category=${title.toLowerCase()}');
+        context.push('/products?category=${title.toLowerCase()}');
       },
       child: Container(
         decoration: BoxDecoration(

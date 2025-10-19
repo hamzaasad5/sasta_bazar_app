@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import '../../core/routes/app_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/providers/cart_provider.dart';
 import '../../core/providers/order_provider.dart';
@@ -72,7 +73,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => context.go('/cart'),
+          onPressed: () => context.push(AppRoutesConst.cart),
         ),
       ),
       body: Consumer<CartProvider>(
@@ -433,7 +434,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               final cartProvider = context.read<CartProvider>();
               if (cartProvider.cartItems.isEmpty) {
                 // Redirect to products page if cart is empty
-                context.go('/products');
+                context.push(AppRoutesConst.products);
               } else {
                 // Proceed with order placement if cart has items
                 _placeOrder();
@@ -545,7 +546,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       );
 
       // Navigate to orders screen
-      context.go('/orders');
+      context.push(AppRoutesConst.orders);
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(

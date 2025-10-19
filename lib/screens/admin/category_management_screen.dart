@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
+import '../../core/routes/app_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/providers/category_provider.dart';
 
@@ -41,7 +42,7 @@ class _CategoryManagementScreenState extends State<CategoryManagementScreen> {
         title: const Text('Manage Categories', style: TextStyle(color: Colors.white)),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => context.go('/admin/dashboard'),
+          onPressed: () => context.push(AppRoutesConst.adminDashboard),
         ),
       ),
       body: Consumer<CategoryProvider>(

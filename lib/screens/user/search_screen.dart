@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/providers/product_provider.dart';
 import '../../core/providers/cart_provider.dart';
+import '../../core/routes/app_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/product_image_widget.dart';
 import '../../core/widgets/app_bar_logo_widget.dart';
@@ -52,10 +53,10 @@ class _SearchScreenState extends State<SearchScreen> {
         title: const AppBarLogoWidget(),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () => context.go('/'),
+          onPressed: () => context.push('/'),
         ),
         actions: [
-          CartIconButton(onPressed: () => context.go('/cart')),
+          CartIconButton(onPressed: () => context.push(AppRoutesConst.cart)),
         ],
       ),
       body: Column(
@@ -219,7 +220,7 @@ class _SearchScreenState extends State<SearchScreen> {
 
   Widget _buildProductCard(dynamic product) {
     return GestureDetector(
-      onTap: () => context.go('/product/${product.id}'),
+      onTap: () => context.push('/product/${product.id}'),
       child: Container(
         decoration: BoxDecoration(
           color: AppTheme.cardColor,

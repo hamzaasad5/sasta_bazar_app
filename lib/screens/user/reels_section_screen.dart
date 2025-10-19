@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/providers/reel_provider.dart';
 import '../../core/providers/cart_provider.dart';
 import '../../core/providers/category_provider.dart';
+import '../../core/routes/app_router.dart';
 import '../../core/widgets/app_bottom_nav.dart';
 import '../../core/models/product_model.dart';
 import '../../core/theme/app_theme.dart';
@@ -50,10 +51,10 @@ class _ReelsSectionScreenState extends State<ReelsSectionScreen> {
         title: const AppBarLogoWidget(),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () => context.go('/'),
+          onPressed: () => context.push('/'),
         ),
         actions: [
-          CartIconButton(onPressed: () => context.go('/cart')),
+          CartIconButton(onPressed: () => context.push(AppRoutesConst.cart)),
         ],
       ),
       body: Consumer<ReelProvider>(

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../routes/app_router.dart';
+
 class AppBottomNav extends StatelessWidget {
   final int currentIndex;
 
@@ -14,19 +16,19 @@ class AppBottomNav extends StatelessWidget {
         if (index == currentIndex) return;
         switch (index) {
           case 0:
-            context.go('/home');
+            context.push(AppRoutesConst.home);
             break;
           case 1:
-            context.go('/products');
+            context.push(AppRoutesConst.products);
             break;
           case 2:
-            context.go('/reels-section');
+            context.push(AppRoutesConst.reelsSection);
             break;
           case 3:
-            context.go('/cart');
+            context.push(AppRoutesConst.cart);
             break;
           case 4:
-            context.go('/profile');
+            context.push(AppRoutesConst.profile);
             break;
         }
       },

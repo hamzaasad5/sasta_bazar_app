@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import '../../core/routes/app_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_bar_logo_widget.dart';
 import '../../core/providers/address_provider.dart';
@@ -61,7 +62,7 @@ class _ShippingAddressesScreenState extends State<ShippingAddressesScreen> {
         title: const AppBarLogoWidget(),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () => context.go('/profile'),
+          onPressed: () => context.push(AppRoutesConst.profile),
         ),
         actions: [
           IconButton(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/providers/reel_provider.dart';
+import '../../core/routes/app_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/reel_video_widget.dart';
 import '../../core/widgets/app_bottom_nav.dart';
@@ -20,7 +21,7 @@ class ReelsScreen extends StatelessWidget {
         title: const Text('Latest Reels'),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () => context.go('/home'),
+          onPressed: () => context.push(AppRoutesConst.home),
         ),
         actions: [
           IconButton(
@@ -68,7 +69,7 @@ class ReelsScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 24),
                   ElevatedButton.icon(
-                    onPressed: () => context.go('/home'),
+                    onPressed: () => context.push(AppRoutesConst.home),
                     icon: const Icon(Icons.home),
                     label: const Text('Go Home'),
                     style: ElevatedButton.styleFrom(

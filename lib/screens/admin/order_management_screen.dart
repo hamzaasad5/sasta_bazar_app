@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
+import '../../core/routes/app_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/providers/order_provider.dart';
 import '../../core/models/order_model.dart';
@@ -45,7 +46,7 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
         ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => context.go('/admin/dashboard'),
+          onPressed: () => context.push(AppRoutesConst.adminDashboard),
         ),
       ),
       body: Column(
@@ -129,16 +130,22 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
                         Text(
                           'No orders found',
                           style: TextStyle(color: Colors.grey, fontSize: 18),
+                          textAlign: TextAlign.center,
                         ),
                         SizedBox(height: 8),
-                        Text(
-                          'Orders will appear here when customers place them',
-                          style: TextStyle(color: Colors.grey, fontSize: 14),
+                        Padding(
+                          padding: EdgeInsets.only(left: 16, right:16),
+                          child: Text(
+                            'Orders will appear here when customers place them',
+                            style: TextStyle(color: Colors.grey, fontSize: 14),
+                            textAlign: TextAlign.center,
+                          ),
                         ),
                       ],
                     ),
                   );
                 }
+
 
                 return ListView.builder(
                   padding: const EdgeInsets.all(16),

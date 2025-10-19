@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import '../../core/routes/app_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/providers/reel_provider.dart';
 import '../../core/models/reel.dart';
@@ -65,7 +66,7 @@ class _ReelManagementScreenState extends State<ReelManagementScreen> {
         ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => context.go('/admin/dashboard'),
+          onPressed: () => context.push(AppRoutesConst.adminDashboard),
         ),
         actions: [
           IconButton(

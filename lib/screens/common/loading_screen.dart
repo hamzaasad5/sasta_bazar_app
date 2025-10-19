@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
+import '../../core/routes/app_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/providers/auth_provider.dart';
 
@@ -78,17 +79,17 @@ class _LoadingScreenState extends State<LoadingScreen>
     try {
       if (authProvider.isLoggedIn) {
         if (authProvider.isAdmin) {
-          context.go('/admin/dashboard');
+          context.push(AppRoutesConst.adminDashboard);
         } else {
-          context.go('/home');
+          context.push(AppRoutesConst.home);
         }
       } else {
-        context.go('/login');
+        context.push(AppRoutesConst.login);
       }
     } catch (e) {
       print('Navigation error: $e');
       // Fallback to login if there's any error
-      context.go('/login');
+      context.push(AppRoutesConst.login);
     }
   }
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import '../../core/routes/app_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/providers/product_provider.dart';
 import '../../core/providers/category_provider.dart';
@@ -9,6 +10,9 @@ import '../../core/models/product_model.dart';
 import '../../core/utils/image_utils.dart';
 import '../../core/services/image_storage_service.dart';
 import '../../core/widgets/product_image_widget.dart';
+
+
+
 
 class ProductManagementScreen extends StatefulWidget {
   const ProductManagementScreen({super.key});
@@ -70,7 +74,7 @@ class _ProductManagementScreenState extends State<ProductManagementScreen> {
         ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => context.go('/admin/dashboard'),
+          onPressed: () => context.push(AppRoutesConst.adminDashboard),
         ),
         actions: [
           IconButton(
@@ -1181,22 +1185,21 @@ class _ProductManagementScreenState extends State<ProductManagementScreen> {
           TextButton(
             onPressed: () async {
               Navigator.pop(context);
-              final success = await context
-                  .read<ProductProvider>()
-                  .deleteProduct(product.id);
+              final success = await context.read<ProductProvider>().deleteProduct(product.id);
+              if (!mounted) return;
               if (success) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Product deleted successfully!'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } else {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
-                    content: Text('Product deleted successfully!'),
-                    backgroundColor: Colors.green,
-                  ),
-                );
-              } else {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Failed to delete product'),
-                    backgroundColor: Colors.red,
-                  ),
+          content: Text('Failed to delete product'),
+          backgroundColor: Colors.red,
+        ),
                 );
               }
             },

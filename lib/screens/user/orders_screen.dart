@@ -41,7 +41,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
         ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => context.go('/'),
+          onPressed: () => context.push('/'),
         ),
         actions: [
           IconButton(

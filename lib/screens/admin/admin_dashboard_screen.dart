@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
+import '../../core/routes/app_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/providers/order_provider.dart';
 import '../../core/providers/product_provider.dart';
 import '../../core/providers/auth_provider.dart';
+import '../../core/widgets/admin_drawer.dart';
 import 'settings_management_screen.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
@@ -15,6 +17,8 @@ class AdminDashboardScreen extends StatefulWidget {
 }
 
 class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+
   @override
   void initState() {
     super.initState();
@@ -28,26 +32,36 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      key: _scaffoldKey,
       backgroundColor: AppTheme.backgroundColor,
+      drawer:const  AdminDrawer(),
       appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.menu, color: Colors.white),
+          onPressed: () {
+            print("Menu button pressed");
+            _scaffoldKey.currentState?.openDrawer(); // Use the key here
+          },
+        ),
         backgroundColor: AppTheme.backgroundColor,
         elevation: 0,
         title: const Text(
           'Admin Dashboard',
           style: TextStyle(color: Colors.white),
         ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.logout, color: Colors.white),
-            onPressed: () async {
-              await context.read<AuthProvider>().logout();
-              if (context.mounted) {
-                context.go('/login');
-              }
-            },
-          ),
-        ],
+        // actions: [
+        //   IconButton(
+        //     icon: const Icon(Icons.logout, color: Colors.white),
+        //     onPressed: () async {
+        //       await context.read<AuthProvider>().logout();
+        //       if (context.mounted) {
+        //         context.go('/login');
+        //       }
+        //     },
+        //   ),
+        // ],
       ),
+
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -70,12 +84,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             const SizedBox(height: 24),
 
             // Quick Actions
-            _buildQuickActions(),
-            const SizedBox(height: 24),
-
-            // Profile Section
-            _buildProfileSection(),
-            const SizedBox(height: 32),
+            // _buildQuickActions(),
+            // const SizedBox(height: 24),
+            //
+            // // Profile Section
+            // _buildProfileSection(),
+            // const SizedBox(height: 32),
           ],
         ),
       ),
@@ -257,8 +271,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   Widget _buildSalesAnalytics() {
+    final screenWidth = MediaQuery.of(context).size.width;
+
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.all(screenWidth * 0.05), // responsive padding
       decoration: BoxDecoration(
         color: AppTheme.surfaceColor,
         borderRadius: BorderRadius.circular(16),
@@ -271,47 +287,66 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             children: [
               Text(
                 'Sales Analytics',
-                style: AppTheme.headingStyle.copyWith(fontSize: 18),
+                style: AppTheme.headingStyle.copyWith(
+                  fontSize: screenWidth < 350 ? 16 : 18,
+                ),
               ),
               TextButton(
-                onPressed: () => context.go('/admin/analytics'),
-                child: const Text(
+                onPressed: () => context.push(AppRoutesConst.adminAnalytics),
+                child: Text(
                   'View Details',
-                  style: TextStyle(color: AppTheme.primaryColor),
+                  style: TextStyle(
+                    color: AppTheme.primaryColor,
+                    fontSize: screenWidth < 350 ? 12 : 14,
+                  ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: _buildAnalyticsItem(
-                  'Today',
-                  '₨${_calculateDailyRevenue()}',
-                  '+12%',
-                  Colors.green,
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: _buildAnalyticsItem(
-                  'This Week',
-                  '₨${_calculateWeeklyRevenue()}',
-                  '+8%',
-                  Colors.blue,
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: _buildAnalyticsItem(
-                  'This Month',
-                  '₨${_calculateMonthlyRevenue()}',
-                  '+15%',
-                  Colors.orange,
-                ),
-              ),
-            ],
+          SizedBox(height: screenWidth * 0.04),
+          // Responsive row of analytics items
+          LayoutBuilder(
+            builder: (context, constraints) {
+              // if screen is narrow, stack items vertically
+              bool isNarrow = constraints.maxWidth < 400;
+
+              return Wrap(
+                spacing: 16,
+                runSpacing: 16,
+                children: [
+                  SizedBox(
+                    width: isNarrow ? constraints.maxWidth : (constraints.maxWidth - 32) / 3,
+                    child: _buildAnalyticsItem(
+                      'Today',
+                      '₨${_calculateDailyRevenue()}',
+                      '+12%',
+                      Colors.green,
+                      screenWidth,
+                    ),
+                  ),
+                  SizedBox(
+                    width: isNarrow ? constraints.maxWidth : (constraints.maxWidth - 32) / 3,
+                    child: _buildAnalyticsItem(
+                      'This Week',
+                      '₨${_calculateWeeklyRevenue()}',
+                      '+8%',
+                      Colors.blue,
+                      screenWidth,
+                    ),
+                  ),
+                  SizedBox(
+                    width: isNarrow ? constraints.maxWidth : (constraints.maxWidth - 32) / 3,
+                    child: _buildAnalyticsItem(
+                      'This Month',
+                      '₨${_calculateMonthlyRevenue()}',
+                      '+15%',
+                      Colors.orange,
+                      screenWidth,
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
         ],
       ),
@@ -319,37 +354,39 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   Widget _buildAnalyticsItem(
-      String period, String amount, String growth, Color color) {
+      String period, String amount, String growth, Color color, double screenWidth) {
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           period,
-          style: const TextStyle(
+          style: TextStyle(
             color: Colors.grey,
-            fontSize: 12,
+            fontSize: screenWidth < 350 ? 10 : 12,
           ),
         ),
-        const SizedBox(height: 4),
+        SizedBox(height: screenWidth * 0.01),
         Text(
           amount,
-          style: const TextStyle(
+          style: TextStyle(
             color: Colors.white,
-            fontSize: 16,
+            fontSize: screenWidth < 350 ? 14 : 16,
             fontWeight: FontWeight.bold,
           ),
         ),
-        const SizedBox(height: 4),
+        SizedBox(height: screenWidth * 0.01),
         Text(
           growth,
           style: TextStyle(
             color: color,
-            fontSize: 12,
+            fontSize: screenWidth < 350 ? 10 : 12,
             fontWeight: FontWeight.bold,
           ),
         ),
       ],
     );
   }
+
 
   Widget _buildRecentOrders() {
     return Consumer<OrderProvider>(
@@ -373,7 +410,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     style: AppTheme.headingStyle.copyWith(fontSize: 18),
                   ),
                   TextButton(
-                    onPressed: () => context.go('/admin/orders'),
+                    onPressed: () => context.push(AppRoutesConst.adminOrders),
                     child: const Text(
                       'View All',
                       style: TextStyle(color: AppTheme.primaryColor),
@@ -490,110 +527,110 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
   }
 
-  Widget _buildQuickActions() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Quick Actions',
-          style: AppTheme.headingStyle.copyWith(fontSize: 18),
-        ),
-        const SizedBox(height: 16),
-        Row(
-          children: [
-            Expanded(
-              child: _buildActionCard(
-                'Add Product',
-                Icons.add_box,
-                Colors.green,
-                () => context.go('/admin/products'),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _buildActionCard(
-                'Manage Orders',
-                Icons.shopping_bag,
-                Colors.blue,
-                () => context.go('/admin/orders'),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: _buildActionCard(
-                'Analytics',
-                Icons.analytics,
-                Colors.orange,
-                () => context.go('/admin/analytics'),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _buildActionCard(
-                'Banners',
-                Icons.image,
-                Colors.purple,
-                () => context.go('/admin/banners'),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: _buildActionCard(
-                'Reels',
-                Icons.video_library,
-                Colors.red,
-                () => context.go('/admin/reels'),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _buildActionCard(
-                'Notifications',
-                Icons.notifications,
-                Colors.teal,
-                () => context.go('/admin/notifications'),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: _buildActionCard(
-                'Settings',
-                Icons.settings,
-                Colors.purple,
-                () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const SettingsManagementScreen(),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _buildActionCard(
-                'Categories',
-                Icons.category,
-                Colors.indigo,
-                () => context.go('/admin/categories'),
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
+  // Widget _buildQuickActions() {
+  //   return Column(
+  //     crossAxisAlignment: CrossAxisAlignment.start,
+  //     children: [
+  //       Text(
+  //         'Quick Actions',
+  //         style: AppTheme.headingStyle.copyWith(fontSize: 18),
+  //       ),
+  //       const SizedBox(height: 16),
+  //       Row(
+  //         children: [
+  //           Expanded(
+  //             child: _buildActionCard(
+  //               'Add Product',
+  //               Icons.add_box,
+  //               Colors.green,
+  //               () => context.go('/admin/products'),
+  //             ),
+  //           ),
+  //           const SizedBox(width: 12),
+  //           Expanded(
+  //             child: _buildActionCard(
+  //               'Manage Orders',
+  //               Icons.shopping_bag,
+  //               Colors.blue,
+  //               () => context.go('/admin/orders'),
+  //             ),
+  //           ),
+  //         ],
+  //       ),
+  //       const SizedBox(height: 12),
+  //       Row(
+  //         children: [
+  //           Expanded(
+  //             child: _buildActionCard(
+  //               'Analytics',
+  //               Icons.analytics,
+  //               Colors.orange,
+  //               () => context.go('/admin/analytics'),
+  //             ),
+  //           ),
+  //           const SizedBox(width: 12),
+  //           Expanded(
+  //             child: _buildActionCard(
+  //               'Banners',
+  //               Icons.image,
+  //               Colors.purple,
+  //               () => context.go('/admin/banners'),
+  //             ),
+  //           ),
+  //         ],
+  //       ),
+  //       const SizedBox(height: 12),
+  //       Row(
+  //         children: [
+  //           Expanded(
+  //             child: _buildActionCard(
+  //               'Reels',
+  //               Icons.video_library,
+  //               Colors.red,
+  //               () => context.go('/admin/reels'),
+  //             ),
+  //           ),
+  //           const SizedBox(width: 12),
+  //           Expanded(
+  //             child: _buildActionCard(
+  //               'Notifications',
+  //               Icons.notifications,
+  //               Colors.teal,
+  //               () => context.go('/admin/notifications'),
+  //             ),
+  //           ),
+  //         ],
+  //       ),
+  //       const SizedBox(height: 12),
+  //       Row(
+  //         children: [
+  //           Expanded(
+  //             child: _buildActionCard(
+  //               'Settings',
+  //               Icons.settings,
+  //               Colors.purple,
+  //               () => Navigator.push(
+  //                 context,
+  //                 MaterialPageRoute(
+  //                   builder: (context) => const SettingsManagementScreen(),
+  //                 ),
+  //               ),
+  //             ),
+  //           ),
+  //           const SizedBox(width: 12),
+  //           Expanded(
+  //             child: _buildActionCard(
+  //               'Categories',
+  //               Icons.category,
+  //               Colors.indigo,
+  //               () => context.go('/admin/categories'),
+  //             ),
+  //           ),
+  //         ],
+  //       ),
+  //     ],
+  //   );
+  // }
 
   Widget _buildActionCard(
       String title, IconData icon, Color color, VoidCallback onTap) {
@@ -634,123 +671,123 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
   }
 
-  Widget _buildProfileSection() {
-    return Consumer<AuthProvider>(
-      builder: (context, authProvider, child) {
-        final user = authProvider.currentUser;
-        return Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: AppTheme.surfaceColor,
-            borderRadius: BorderRadius.circular(16),
-            border:
-                Border.all(color: AppTheme.primaryColor.withValues(alpha: 0.3)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: AppTheme.primaryColor.withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Icon(
-                      Icons.person,
-                      color: AppTheme.primaryColor,
-                      size: 24,
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Profile Management',
-                          style: AppTheme.headingStyle.copyWith(fontSize: 18),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Update your email and password',
-                          style: const TextStyle(
-                            color: Colors.grey,
-                            fontSize: 14,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  ElevatedButton.icon(
-                    onPressed: () => _showProfileDialog(context),
-                    icon: const Icon(Icons.edit, size: 18),
-                    label: const Text('Edit Profile'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.primaryColor,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.3),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.email,
-                      color: Colors.grey,
-                      size: 20,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Current Email',
-                            style: TextStyle(
-                              color: Colors.grey,
-                              fontSize: 12,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            user?.email ?? 'admin@demo.com',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
+  // Widget _buildProfileSection() {
+  //   return Consumer<AuthProvider>(
+  //     builder: (context, authProvider, child) {
+  //       final user = authProvider.currentUser;
+  //       return Container(
+  //         padding: const EdgeInsets.all(20),
+  //         decoration: BoxDecoration(
+  //           color: AppTheme.surfaceColor,
+  //           borderRadius: BorderRadius.circular(16),
+  //           border:
+  //               Border.all(color: AppTheme.primaryColor.withValues(alpha: 0.3)),
+  //         ),
+  //         child: Column(
+  //           crossAxisAlignment: CrossAxisAlignment.start,
+  //           children: [
+  //             Row(
+  //               children: [
+  //                 Container(
+  //                   padding: const EdgeInsets.all(12),
+  //                   decoration: BoxDecoration(
+  //                     color: AppTheme.primaryColor.withValues(alpha: 0.2),
+  //                     borderRadius: BorderRadius.circular(8),
+  //                   ),
+  //                   child: const Icon(
+  //                     Icons.person,
+  //                     color: AppTheme.primaryColor,
+  //                     size: 24,
+  //                   ),
+  //                 ),
+  //                 const SizedBox(width: 16),
+  //                 Expanded(
+  //                   child: Column(
+  //                     crossAxisAlignment: CrossAxisAlignment.start,
+  //                     children: [
+  //                       Text(
+  //                         'Profile Management',
+  //                         style: AppTheme.headingStyle.copyWith(fontSize: 18),
+  //                       ),
+  //                       const SizedBox(height: 4),
+  //                       Text(
+  //                         'Update your email and password',
+  //                         style: const TextStyle(
+  //                           color: Colors.grey,
+  //                           fontSize: 14,
+  //                         ),
+  //                       ),
+  //                     ],
+  //                   ),
+  //                 ),
+  //                 ElevatedButton.icon(
+  //                   onPressed: () => _showProfileDialog(context),
+  //                   icon: const Icon(Icons.edit, size: 18),
+  //                   label: const Text('Edit Profile'),
+  //                   style: ElevatedButton.styleFrom(
+  //                     backgroundColor: AppTheme.primaryColor,
+  //                     foregroundColor: Colors.white,
+  //                     shape: RoundedRectangleBorder(
+  //                       borderRadius: BorderRadius.circular(8),
+  //                     ),
+  //                   ),
+  //                 ),
+  //               ],
+  //             ),
+  //             const SizedBox(height: 16),
+  //             Container(
+  //               padding: const EdgeInsets.all(16),
+  //               decoration: BoxDecoration(
+  //                 color: Colors.black.withValues(alpha: 0.3),
+  //                 borderRadius: BorderRadius.circular(8),
+  //               ),
+  //               child: Row(
+  //                 children: [
+  //                   const Icon(
+  //                     Icons.email,
+  //                     color: Colors.grey,
+  //                     size: 20,
+  //                   ),
+  //                   const SizedBox(width: 12),
+  //                   Expanded(
+  //                     child: Column(
+  //                       crossAxisAlignment: CrossAxisAlignment.start,
+  //                       children: [
+  //                         const Text(
+  //                           'Current Email',
+  //                           style: TextStyle(
+  //                             color: Colors.grey,
+  //                             fontSize: 12,
+  //                           ),
+  //                         ),
+  //                         const SizedBox(height: 2),
+  //                         Text(
+  //                           user?.email ?? 'admin@demo.com',
+  //                           style: const TextStyle(
+  //                             color: Colors.white,
+  //                             fontSize: 14,
+  //                             fontWeight: FontWeight.w500,
+  //                           ),
+  //                         ),
+  //                       ],
+  //                     ),
+  //                   ),
+  //                 ],
+  //               ),
+  //             ),
+  //           ],
+  //         ),
+  //       );
+  //     },
+  //   );
+  // }
 
-  void _showProfileDialog(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (context) => const ProfileEditDialog(),
-    );
-  }
+  // void _showProfileDialog(BuildContext context) {
+  //   showDialog(
+  //     context: context,
+  //     builder: (context) => const ProfileEditDialog(),
+  //   );
+  // }
 
   String _calculateTotalRevenue(List orders) {
     double total = 0;

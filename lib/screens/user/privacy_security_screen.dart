@@ -41,7 +41,7 @@ class _PrivacySecurityScreenState extends State<PrivacySecurityScreen> {
         title: const AppBarLogoWidget(),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () => context.go('/'),
+          onPressed: () => context.push('/'),
         ),
       ),
       body: SingleChildScrollView(

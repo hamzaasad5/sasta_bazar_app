@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/providers/auth_provider.dart';
+import '../../core/routes/app_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/login_logo_widget.dart';
 
@@ -196,7 +197,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                   _passwordController.text,
                                 );
                                 if (error == null && mounted) {
-                                  context.go('/home');
+                                  context.push(AppRoutesConst.home);
                                 } else if (error != null && mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
@@ -264,7 +265,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           AppTheme.bodyStyle.copyWith(color: Colors.grey[400]),
                     ),
                     TextButton(
-                      onPressed: () => context.go('/login'),
+                      onPressed: () => context.push(AppRoutesConst.login),
                       child: const Text(
                         'Sign In',
                         style: TextStyle(
