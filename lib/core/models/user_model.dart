@@ -18,14 +18,23 @@ class UserModel {
   });
 
   factory UserModel.fromFirestore(DocumentSnapshot doc) {
-    Map<String, dynamic> data = doc.data() as Map<String, dynamic>;
+    final rawData = doc.data();
+    final data =
+        rawData is Map<String, dynamic> ? rawData : <String, dynamic>{};
+    final createdAtValue = data['createdAt'];
+    final createdAt = switch (createdAtValue) {
+      Timestamp value => value.toDate(),
+      DateTime value => value,
+      String value => DateTime.tryParse(value) ?? DateTime.now(),
+      _ => DateTime.now(),
+    };
     return UserModel(
       uid: doc.id,
-      name: data['name'] ?? '',
-      email: data['email'] ?? '',
-      role: data['role'] ?? 'user',
-      fcmToken: data['fcmToken'],
-      createdAt: (data['createdAt'] as Timestamp).toDate(),
+      name: data['name']?.toString() ?? '',
+      email: data['email']?.toString() ?? '',
+      role: data['role']?.toString().trim().toLowerCase() ?? 'user',
+      fcmToken: data['fcmToken']?.toString(),
+      createdAt: createdAt,
     );
   }
 

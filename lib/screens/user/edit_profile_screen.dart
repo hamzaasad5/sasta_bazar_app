@@ -1,11 +1,10 @@
+import '../../core/routes/app_navigation.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../../core/routes/app_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_bar_logo_widget.dart';
 import '../../core/providers/auth_provider.dart';
-
 
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key});
@@ -31,8 +30,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final authProvider = context.read<AuthProvider>();
       if (authProvider.currentUser != null) {
-        _nameController.text =
-            authProvider.currentUser!.displayName ?? 'User';
+        _nameController.text = authProvider.currentUser!.displayName ?? 'User';
         _emailController.text = authProvider.currentUser!.email ?? '';
       }
     });
@@ -58,7 +56,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         title: const AppBarLogoWidget(),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => context.push(AppRoutesConst.profile),
+          onPressed: () =>
+              AppNavigation.back(context, fallback: AppRoutesConst.profile),
         ),
         actions: [
           TextButton(
@@ -83,7 +82,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             children: [
               _buildSectionTitle('Personal Information'),
               const SizedBox(height: 16),
-
               _buildInputCard(
                 child: TextFormField(
                   controller: _nameController,
@@ -92,14 +90,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     label: 'Full Name',
                     icon: Icons.person,
                   ),
-                  validator: (value) =>
-                  value == null || value.isEmpty
+                  validator: (value) => value == null || value.isEmpty
                       ? 'Please enter your full name'
                       : null,
                 ),
               ),
               const SizedBox(height: 16),
-
               _buildInputCard(
                 child: TextFormField(
                   controller: _emailController,
@@ -113,10 +109,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 ),
               ),
               const SizedBox(height: 24),
-
               _buildSectionTitle('Change Password'),
               const SizedBox(height: 16),
-
               _buildInputCard(
                 child: TextFormField(
                   controller: _passwordController,
@@ -141,7 +135,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-
               _buildInputCard(
                 child: TextFormField(
                   controller: _confirmPasswordController,
@@ -167,35 +160,35 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 ),
               ),
               const SizedBox(height: 32),
-
               Center(
                 child: _isLoading
-                    ? const CircularProgressIndicator(color: AppTheme.primaryColor)
+                    ? const CircularProgressIndicator(
+                        color: AppTheme.primaryColor)
                     : ElevatedButton(
-                  onPressed: _saveProfile,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.primaryColor,
-                    foregroundColor: Colors.black,
-                    padding: const EdgeInsets.symmetric(
-                        vertical: 14, horizontal: 40),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  child: const Text(
-                    'Save Changes',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
+                        onPressed: _saveProfile,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppTheme.primaryColor,
+                          foregroundColor: Colors.black,
+                          padding: const EdgeInsets.symmetric(
+                              vertical: 14, horizontal: 40),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        child: const Text(
+                          'Save Changes',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
               ),
               const SizedBox(height: 24),
-
               Center(
                 child: InkWell(
-                  onTap: () => context.push(AppRoutesConst.profile),
+                  onTap: () => AppNavigation.back(context,
+                      fallback: AppRoutesConst.profile),
                   child: const Text(
                     'Cancel',
                     style: TextStyle(
@@ -239,14 +232,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       suffixIcon: locked
           ? const Icon(Icons.lock, color: Colors.grey, size: 18)
           : (toggle != null
-          ? IconButton(
-        icon: Icon(
-          obscure! ? Icons.visibility_off : Icons.visibility,
-          color: Colors.grey,
-        ),
-        onPressed: toggle,
-      )
-          : null),
+              ? IconButton(
+                  icon: Icon(
+                    obscure! ? Icons.visibility_off : Icons.visibility,
+                    color: Colors.grey,
+                  ),
+                  onPressed: toggle,
+                )
+              : null),
     );
   }
 
@@ -277,7 +270,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
       // Update password
       if (_passwordController.text.isNotEmpty) {
-        await authProvider.currentUser!.updatePassword(_passwordController.text);
+        await authProvider.currentUser!
+            .updatePassword(_passwordController.text);
       }
 
       ScaffoldMessenger.of(context).showSnackBar(
@@ -291,7 +285,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         ),
       );
 
-      context.push(AppRoutesConst.profile);
+      AppNavigation.back(context, fallback: AppRoutesConst.profile);
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -304,9 +298,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     }
   }
 }
-
-
-
 
 // class EditProfileScreen extends StatefulWidget {
 //   const EditProfileScreen({super.key});
@@ -632,4 +623,3 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 //     }
 //   }
 // }
-

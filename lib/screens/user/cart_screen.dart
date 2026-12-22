@@ -6,406 +6,271 @@ import '../../core/theme/app_theme.dart';
 import '../../core/providers/cart_provider.dart';
 import '../../core/models/order_model.dart';
 import '../../core/widgets/product_image_widget.dart';
-import '../../core/widgets/app_bar_logo_widget.dart';
+import '../../core/widgets/app_bottom_nav.dart';
+import '../../core/widgets/shop_widgets.dart';
 
 class CartScreen extends StatelessWidget {
-  const CartScreen({Key? key}) : super(key: key);
-
+  const CartScreen({super.key});
   @override
   Widget build(BuildContext context) {
+    final cart = context.watch<CartProvider>();
     return Scaffold(
-      backgroundColor: AppTheme.backgroundColor,
       appBar: AppBar(
-        backgroundColor: AppTheme.backgroundColor,
-        elevation: 0,
-        toolbarHeight: 100, // Increased height to accommodate larger logo
-        title: const AppBarLogoWidget(),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => context.push('/'),
-        ),
-        actions: [
-          Consumer<CartProvider>(
-            builder: (context, cartProvider, child) {
-                             if (cartProvider.cartItems.isEmpty) return const SizedBox.shrink();
-              return IconButton(
-                icon: const Icon(Icons.delete_outline, color: Colors.red),
-                onPressed: () {
-                  showDialog(
-                    context: context,
-                    builder: (context) => AlertDialog(
-                      backgroundColor: AppTheme.surfaceColor,
-                      title: const Text('Clear Cart', style: TextStyle(color: Colors.white)),
-                      content: const Text('Are you sure you want to clear your cart?', style: TextStyle(color: Colors.grey)),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(context),
-                          child: const Text('Cancel', style: TextStyle(color: Colors.grey)),
-                        ),
-                        TextButton(
-                          onPressed: () {
-                            cartProvider.clearCart();
-                            Navigator.pop(context);
-                          },
-                          child: const Text('Clear', style: TextStyle(color: Colors.red)),
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              );
-            },
-          ),
-        ],
-      ),
-      body: Consumer<CartProvider>(
-        builder: (context, cartProvider, child) {
-                     if (cartProvider.cartItems.isEmpty) {
-            return const Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.shopping_cart_outlined,
-                    size: 80,
-                    color: Colors.grey,
-                  ),
-                  SizedBox(height: 16),
-                  Text(
-                    'Your cart is empty',
-                    style: TextStyle(
-                      color: Colors.grey,
-                      fontSize: 18,
-                    ),
-                  ),
-                  SizedBox(height: 8),
-                  Text(
-                    'Add some products to get started',
-                    style: TextStyle(
-                      color: Colors.grey,
-                      fontSize: 14,
-                    ),
-                  ),
-                ],
-              ),
-            );
-          }
-
-          return Column(
-            children: [
-              // Cart Items
-              Expanded(
-                child: ListView.builder(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: cartProvider.cartItems.length,
-                  itemBuilder: (context, index) {
-                    final item = cartProvider.cartItems[index];
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 16),
-                      decoration: BoxDecoration(
-                        color: AppTheme.surfaceColor,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
+          title: const Text('Your shopping bag'),
+          centerTitle: false,
+          automaticallyImplyLeading: false,
+          actions: [
+            if (cart.itemCount > 0)
+              IconButton(
+                  tooltip: 'Clear bag',
+                  icon: const Icon(Icons.delete_outline_rounded),
+                  onPressed: () => _clear(context, cart)),
+            const SizedBox(width: 8)
+          ]),
+      body: SafeArea(
+          top: false,
+          bottom: false,
+          child: cart.itemCount == 0
+              ? ShopEmptyState(
+                  icon: Icons.shopping_bag_outlined,
+                  title: 'Your bag is waiting',
+                  message:
+                      'Found something you love?\nKeep your favourites together here.',
+                  actionLabel: 'Explore the collection',
+                  onAction: () => context.go(AppRoutesConst.products))
+              : Center(
+                  child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 760),
+                      child: ListView(
+                        padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
                         children: [
-                          // Product Image
-                          Container(
-                            width: 80,
-                            height: 80,
-                            margin: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(8),
-                              color: Colors.grey[900],
-                            ),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(8),
-                              child: item.productImage.isNotEmpty
-                                  ? ProductImageWidget(
-                                      imageUrl: item.productImage,
-                                      width: 80,
-                                      height: 80,
-                                      fit: BoxFit.contain,
-                                      borderRadius: BorderRadius.circular(8),
-                                      placeholder: const Center(
-                                        child: SizedBox(
-                                          width: 24,
-                                          height: 24,
-                                          child: CircularProgressIndicator(strokeWidth: 2),
-                                        ),
-                                      ),
-                                      errorWidget: const Center(
-                                        child: Icon(Icons.image, color: Colors.grey),
-                                      ),
-                                    )
-                                  : const Center(
-                                      child: Icon(Icons.image, color: Colors.grey),
-                                    ),
-                            ),
-                          ),
-                          
-                          // Product Details
-                          Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.all(12),
+                          const ShopSteps(current: 0),
+                          const SizedBox(height: 28),
+                          Row(children: [
+                            const Expanded(
+                                child: Text('A few good finds',
+                                    style: TextStyle(
+                                        fontSize: 24,
+                                        fontWeight: FontWeight.w600,
+                                        letterSpacing: -.7))),
+                            Text(
+                                '${cart.cartItems.fold<int>(0, (sum, item) => sum + item.quantity)} items',
+                                style: const TextStyle(
+                                    color: AppTheme.textSecondaryColor,
+                                    fontSize: 12))
+                          ]),
+                          const SizedBox(height: 20),
+                          ...cart.cartItems.map((item) => Padding(
+                              padding: const EdgeInsets.only(bottom: 14),
+                              child: _item(context, cart, item))),
+                          const SizedBox(height: 12),
+                          ShopPanel(
                               child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    item.productTitle,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    '₨${item.price.toStringAsFixed(2)}',
-                                    style: const TextStyle(
-                                      color: AppTheme.primaryColor,
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  // Size Selection
-                                  Row(
-                                    children: [
-                                      const Text(
-                                        'Size: ',
-                                        style: TextStyle(
-                                          color: Colors.grey,
-                                          fontSize: 14,
-                                        ),
-                                      ),
-                                      GestureDetector(
-                                        onTap: () => _showSizeSelectionDialog(context, item),
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                          decoration: BoxDecoration(
-                                            color: AppTheme.primaryColor,
-                                            borderRadius: BorderRadius.circular(12),
-                                          ),
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Text(
-                                                item.size,
-                                                style: const TextStyle(
-                                                  color: Colors.black,
-                                                  fontSize: 12,
-                                                  fontWeight: FontWeight.bold,
-                                                ),
-                                              ),
-                                              const SizedBox(width: 4),
-                                              const Icon(
-                                                Icons.arrow_drop_down,
-                                                color: Colors.black,
-                                                size: 16,
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          
-                          // Quantity Controls
-                          Column(
-                            children: [
-                              // Quantity
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  IconButton(
-                                    onPressed: () {
-                                      if (item.quantity > 1) {
-                                        cartProvider.updateQuantity(item.productId, item.quantity - 1);
-                                                              } else {
-                          cartProvider.removeFromCart(item.productId);
-                        }
-                                    },
-                                    icon: const Icon(Icons.remove, color: Colors.white, size: 20),
-                                  ),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                                    decoration: BoxDecoration(
-                                      color: Colors.grey[800],
-                                      borderRadius: BorderRadius.circular(4),
-                                    ),
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                const Text('Order summary',
+                                    style: TextStyle(
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.w600)),
+                                const SizedBox(height: 14),
+                                ShopTotalRow(
+                                    label: 'Subtotal', amount: cart.subtotal),
+                                ShopTotalRow(
+                                    label: 'Delivery',
+                                    amount: cart.shippingCost),
+                                ShopTotalRow(label: 'Tax', amount: cart.tax),
+                                const Divider(height: 28),
+                                ShopTotalRow(
+                                    label: 'Total',
+                                    amount: cart.total,
+                                    emphasized: true),
+                              ])),
+                          const SizedBox(height: 16),
+                          const Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.receipt_long_outlined,
+                                    size: 16, color: AppTheme.primaryColor),
+                                SizedBox(width: 8),
+                                Flexible(
                                     child: Text(
-                                      '${item.quantity}',
-                                      style: const TextStyle(color: Colors.white, fontSize: 16),
-                                    ),
-                                  ),
-                                  IconButton(
-                                    onPressed: () {
-                                      cartProvider.updateQuantity(item.productId, item.quantity + 1);
-                                    },
-                                    icon: const Icon(Icons.add, color: Colors.white, size: 20),
-                                  ),
-                                ],
-                              ),
-                              
-                              // Remove Button
-                              TextButton(
-                                onPressed: () {
-                                  cartProvider.removeFromCart(item.productId);
-                                },
-                                child: const Text(
-                                  'Remove',
-                                  style: TextStyle(color: Colors.red, fontSize: 12),
-                                ),
-                              ),
-                            ],
-                          ),
+                                        'Review your details in the next step',
+                                        style: TextStyle(
+                                            fontSize: 11,
+                                            color:
+                                                AppTheme.textSecondaryColor)))
+                              ]),
+                          const SizedBox(height: 24),
+                          FilledButton(
+                              onPressed: () =>
+                                  context.push(AppRoutesConst.checkout),
+                              child: const Padding(
+                                  padding: EdgeInsets.symmetric(vertical: 4),
+                                  child: Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        Flexible(
+                                            child:
+                                                Text('Continue to checkout')),
+                                        SizedBox(width: 12),
+                                        Icon(Icons.arrow_forward_rounded,
+                                            size: 20)
+                                      ]))),
+                          TextButton(
+                              onPressed: () =>
+                                  context.go(AppRoutesConst.products),
+                              child: const Text('Keep exploring')),
                         ],
-                      ),
-                    );
-                  },
-                ),
-              ),
-              
-              // Cart Summary
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: AppTheme.surfaceColor,
-                  border: Border(top: BorderSide(color: Colors.grey[800]!)),
-                ),
-                child: Column(
-                  children: [
-                    // Summary Row
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text(
-                          'Subtotal:',
-                          style: TextStyle(color: Colors.grey, fontSize: 16),
-                        ),
-                        Text(
-                          '₨${cartProvider.subtotal.toStringAsFixed(2)}',
-                          style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text(
-                          'Shipping:',
-                          style: TextStyle(color: Colors.grey, fontSize: 16),
-                        ),
-                        Text(
-                          '₨${cartProvider.shippingCost.toStringAsFixed(2)}',
-                          style: const TextStyle(color: Colors.white, fontSize: 16),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text(
-                          'Tax:',
-                          style: TextStyle(color: Colors.grey, fontSize: 16),
-                        ),
-                        Text(
-                          '₨${cartProvider.tax.toStringAsFixed(2)}',
-                          style: const TextStyle(color: Colors.white, fontSize: 16),
-                        ),
-                      ],
-                    ),
-                    const Divider(color: Colors.grey, height: 24),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text(
-                          'Total:',
-                          style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
-                        ),
-                        Text(
-                          '₨${cartProvider.total.toStringAsFixed(2)}',
-                          style: const TextStyle(color: AppTheme.primaryColor, fontSize: 20, fontWeight: FontWeight.bold),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    
-                    // Checkout Button
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton(
-                        onPressed: () {
-                          context.push(AppRoutesConst.checkout);
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppTheme.primaryColor,
-                          foregroundColor: Colors.black,
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                        ),
-                        child: const Text(
-                          'Proceed to Checkout',
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          );
-        },
-      ),
+                      )))),
+      bottomNavigationBar: const AppBottomNav(currentIndex: 3),
     );
   }
 
-  void _showSizeSelectionDialog(BuildContext context, OrderItem item) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppTheme.surfaceColor,
-        title: const Text(
-          'Select Size',
-          style: TextStyle(color: Colors.white),
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: item.availableSizes.map((size) => ListTile(
-            title: Text(
-              size,
-              style: TextStyle(
-                color: item.size == size ? AppTheme.primaryColor : Colors.white,
-                fontWeight: item.size == size ? FontWeight.bold : FontWeight.normal,
-              ),
-            ),
-            trailing: item.size == size 
-              ? Icon(Icons.check, color: AppTheme.primaryColor)
-              : null,
-            onTap: () {
-              context.read<CartProvider>().updateSize(item.productId, size);
-              Navigator.pop(context);
-            },
-          )).toList(),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text(
-              'Cancel',
-              style: TextStyle(color: Colors.grey),
-            ),
-          ),
-        ],
-      ),
-    );
+  Widget _item(BuildContext context, CartProvider cart, OrderItem item) =>
+      ShopPanel(
+          padding: const EdgeInsets.all(14),
+          child: Column(children: [
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              InkWell(
+                  onTap: () => context
+                      .push('/product/${Uri.encodeComponent(item.productId)}'),
+                  child: ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: SizedBox(
+                          width: 76,
+                          height: 90,
+                          child: item.productImage.isEmpty
+                              ? const ColoredBox(
+                                  color: AppTheme.cardColor,
+                                  child: Icon(Icons.image_outlined,
+                                      color: AppTheme.primaryColor))
+                              : ProductImageWidget(
+                                  imageUrl: item.productImage,
+                                  fit: BoxFit.cover)))),
+              const SizedBox(width: 14),
+              Expanded(
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                    Text(item.productTitle,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 14, fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 8),
+                    Text(shopPrice(item.price),
+                        style: const TextStyle(
+                            color: AppTheme.primaryColor,
+                            fontWeight: FontWeight.w600)),
+                    if (item.size.isNotEmpty)
+                      TextButton(
+                          onPressed: item.availableSizes.isEmpty
+                              ? null
+                              : () => _sizes(context, cart, item),
+                          style: TextButton.styleFrom(
+                              padding: EdgeInsets.zero,
+                              alignment: Alignment.centerLeft),
+                          child: Text('Size: ${item.size}',
+                              style: const TextStyle(
+                                  color: AppTheme.textSecondaryColor,
+                                  fontSize: 12))),
+                  ])),
+            ]),
+            const SizedBox(height: 10),
+            Row(children: [
+              DecoratedBox(
+                  decoration: BoxDecoration(
+                      color: AppTheme.backgroundColor,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: shopBorder)),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    IconButton(
+                        tooltip: 'Decrease quantity',
+                        onPressed: () => cart.updateQuantity(
+                            item.productId, item.quantity - 1,
+                            size: item.size),
+                        icon: const Icon(Icons.remove_rounded, size: 18)),
+                    Text('${item.quantity}',
+                        style: const TextStyle(
+                            fontSize: 13, fontWeight: FontWeight.w600)),
+                    IconButton(
+                        tooltip: 'Increase quantity',
+                        onPressed: () => cart.updateQuantity(
+                            item.productId, item.quantity + 1,
+                            size: item.size),
+                        icon: const Icon(Icons.add_rounded, size: 18)),
+                  ])),
+              const Spacer(),
+              IconButton(
+                  tooltip: 'Remove ${item.productTitle}',
+                  onPressed: () =>
+                      cart.removeFromCart(item.productId, size: item.size),
+                  icon: const Icon(Icons.delete_outline_rounded,
+                      size: 21, color: AppTheme.textSecondaryColor)),
+            ]),
+          ]));
+
+  Future<void> _sizes(
+          BuildContext context, CartProvider cart, OrderItem item) =>
+      showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        builder: (sheetContext) => ConstrainedBox(
+            constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(sheetContext).height * .7),
+            child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Find your fit',
+                          style: TextStyle(
+                              fontSize: 24, fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 8),
+                      Text(item.productTitle,
+                          style: const TextStyle(
+                              color: AppTheme.textSecondaryColor)),
+                      const SizedBox(height: 16),
+                      ...item.availableSizes.map((size) => ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(size),
+                          trailing: Icon(
+                              item.size == size
+                                  ? Icons.check_circle_rounded
+                                  : Icons.circle_outlined,
+                              color: item.size == size
+                                  ? AppTheme.primaryColor
+                                  : shopBorder),
+                          onTap: () {
+                            cart.updateSize(item.productId, size,
+                                size: item.size);
+                            Navigator.pop(sheetContext);
+                          })),
+                    ]))),
+      );
+
+  Future<void> _clear(BuildContext context, CartProvider cart) async {
+    final clear = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+              scrollable: true,
+              icon: const Icon(Icons.shopping_bag_outlined,
+                  color: AppTheme.primaryColor, size: 32),
+              title: const Text('Start a fresh bag?'),
+              content: const Text(
+                  'This will remove all the items in your bag. You can add them again from the shop.'),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.pop(dialogContext, false),
+                    child: const Text('Keep my items')),
+                FilledButton(
+                    onPressed: () => Navigator.pop(dialogContext, true),
+                    child: const Text('Clear bag'))
+              ],
+            ));
+    if (clear == true) cart.clearCart();
   }
 }

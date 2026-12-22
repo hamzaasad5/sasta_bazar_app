@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
@@ -7,214 +8,98 @@ import '../../core/providers/auth_provider.dart';
 
 class LoadingScreen extends StatefulWidget {
   const LoadingScreen({super.key});
-
   @override
   State<LoadingScreen> createState() => _LoadingScreenState();
 }
 
-class _LoadingScreenState extends State<LoadingScreen>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _animationController;
-  late Animation<double> _fadeAnimation;
-  late Animation<double> _scaleAnimation;
-
+class _LoadingScreenState extends State<LoadingScreen> {
+  late AuthProvider _auth;
+  Timer? _minimumTimer;
+  Timer? _timeoutTimer;
+  bool _minimumElapsed = false;
+  bool _timedOut = false;
+  bool _leaving = false;
   @override
   void initState() {
     super.initState();
-
-    _animationController = AnimationController(
-      duration: const Duration(seconds: 2),
-      vsync: this,
-    );
-
-    _fadeAnimation = Tween<double>(
-      begin: 0.0,
-      end: 1.0,
-    ).animate(CurvedAnimation(
-      parent: _animationController,
-      curve: Curves.easeInOut,
-    ));
-
-    _scaleAnimation = Tween<double>(
-      begin: 0.8,
-      end: 1.0,
-    ).animate(CurvedAnimation(
-      parent: _animationController,
-      curve: Curves.elasticOut,
-    ));
-
-    _animationController.forward();
-
-    // Check auth state after a brief delay
-    _checkAuthState();
+    _auth = context.read<AuthProvider>()..addListener(_onAuthChanged);
+    _minimumTimer = Timer(const Duration(milliseconds: 650), () {
+      _minimumElapsed = true;
+      _onAuthChanged();
+    });
+    _startTimeout();
   }
 
-  void _checkAuthState() async {
-    // Wait for animations to complete
-    await Future.delayed(const Duration(milliseconds: 2500));
+  void _startTimeout() {
+    _timeoutTimer?.cancel();
+    _timeoutTimer = Timer(const Duration(seconds: 12), () {
+      if (mounted && !_leaving) setState(() => _timedOut = true);
+    });
+  }
 
-    if (!mounted) return;
-
-    final authProvider = context.read<AuthProvider>();
-
-    // Wait for auth initialization with timeout
-    const maxWaitTime = Duration(seconds: 10); // Maximum wait time
-    final startTime = DateTime.now();
-
-    while (!authProvider.isInitialized) {
+  void _onAuthChanged() {
+    if (!mounted || !_minimumElapsed || !_auth.isInitialized || _leaving)
+      return;
+    _leaving = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-
-      // Check if we've exceeded maximum wait time
-      if (DateTime.now().difference(startTime) > maxWaitTime) {
-        print('Auth initialization timeout - proceeding anyway');
-        break;
-      }
-
-      await Future.delayed(const Duration(milliseconds: 100));
-    }
-
-    if (!mounted) return;
-
-    // Navigate based on auth state
-    try {
-      if (authProvider.isLoggedIn) {
-        if (authProvider.isAdmin) {
-          context.push(AppRoutesConst.adminDashboard);
-        } else {
-          context.push(AppRoutesConst.home);
-        }
-      } else {
-        context.push(AppRoutesConst.login);
-      }
-    } catch (e) {
-      print('Navigation error: $e');
-      // Fallback to login if there's any error
-      context.push(AppRoutesConst.login);
-    }
+      context.go(!_auth.isLoggedIn
+          ? AppRoutesConst.login
+          : _auth.isAdmin
+              ? AppRoutesConst.adminDashboard
+              : AppRoutesConst.home);
+    });
+    setState(() {});
   }
 
   @override
   void dispose() {
-    _animationController.dispose();
+    _minimumTimer?.cancel();
+    _timeoutTimer?.cancel();
+    _auth.removeListener(_onAuthChanged);
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppTheme.backgroundColor,
-      body: Consumer<AuthProvider>(
-        builder: (context, authProvider, child) {
-          return Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                // App Logo with Animation
-                AnimatedBuilder(
-                  animation: _animationController,
-                  builder: (context, child) {
-                    return FadeTransition(
-                      opacity: _fadeAnimation,
-                      child: ScaleTransition(
-                        scale: _scaleAnimation,
-                        child: Container(
-                          width: 120,
-                          height: 120,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(20),
-                            gradient: LinearGradient(
-                              colors: [
-                                AppTheme.primaryColor,
-                                AppTheme.secondaryColor,
-                              ],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: AppTheme.primaryColor.withOpacity(0.3),
-                                blurRadius: 20,
-                                offset: const Offset(0, 10),
-                              ),
-                            ],
-                          ),
-                          child: const Icon(
-                            Icons.shopping_bag,
-                            size: 60,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    );
+  Widget build(BuildContext context) => Scaffold(
+        body: SafeArea(
+            child: Center(
+                child: SingleChildScrollView(
+          padding: const EdgeInsets.all(32),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TweenAnimationBuilder<double>(
+                tween: Tween(begin: .85, end: 1),
+                duration: const Duration(milliseconds: 500),
+                curve: Curves.easeOutCubic,
+                builder: (_, scale, child) =>
+                    Transform.scale(scale: scale, child: child),
+                child: Image.asset('assets/images/sasta_bazar_logo.png',
+                    height: 160, width: 160)),
+            const SizedBox(height: 28),
+            const Text('Everyday finds. Thoughtfully priced.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 15, color: AppTheme.secondaryColor)),
+            const SizedBox(height: 32),
+            if (!_timedOut) ...[
+              const SizedBox(
+                  height: 3, width: 100, child: LinearProgressIndicator()),
+              const SizedBox(height: 16),
+              const Text('Restoring your session…',
+                  style: TextStyle(
+                      color: AppTheme.textSecondaryColor, fontSize: 12)),
+            ] else ...[
+              const Text('Your session is taking longer than expected.',
+                  textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              FilledButton(
+                  onPressed: () {
+                    setState(() => _timedOut = false);
+                    _startTimeout();
+                    _auth.retryInitialization();
                   },
-                ),
-
-                const SizedBox(height: 30),
-
-                // App Name
-                FadeTransition(
-                  opacity: _fadeAnimation,
-                  child: Text(
-                    'Sasta Bazar',
-                    style: TextStyle(
-                      fontSize: 32,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                      letterSpacing: 1.2,
-                    ),
-                  ),
-                ),
-
-                const SizedBox(height: 10),
-
-                // Tagline
-                FadeTransition(
-                  opacity: _fadeAnimation,
-                  child: Text(
-                    'Your Ultimate Shopping Destination',
-                    style: TextStyle(
-                      fontSize: 16,
-                      color: Colors.white.withOpacity(0.8),
-                      fontWeight: FontWeight.w300,
-                    ),
-                  ),
-                ),
-
-                const SizedBox(height: 60),
-
-                // Loading Indicator
-                FadeTransition(
-                  opacity: _fadeAnimation,
-                  child: Column(
-                    children: [
-                      SizedBox(
-                        width: 40,
-                        height: 40,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 3,
-                          valueColor: AlwaysStoppedAnimation<Color>(
-                            AppTheme.primaryColor,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      Text(
-                        authProvider.isInitialized
-                          ? 'Preparing your experience...'
-                          : 'Initializing...',
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: Colors.white.withOpacity(0.6),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-  }
+                  child: const Text('Try again')),
+            ],
+          ]),
+        ))),
+      );
 }

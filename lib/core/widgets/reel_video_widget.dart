@@ -37,18 +37,50 @@ class ReelVideoWidget extends StatefulWidget {
   State<ReelVideoWidget> createState() => _ReelVideoWidgetState();
 }
 
-class _ReelVideoWidgetState extends State<ReelVideoWidget> {
+Uint8List _decodeBase64Video(String base64String) {
+  final base64Data =
+      base64String.contains(',') ? base64String.split(',').last : base64String;
+  return base64Decode(base64Data);
+}
+
+class _ReelVideoWidgetState extends State<ReelVideoWidget>
+    with WidgetsBindingObserver {
   VideoPlayerController? _controller;
   String? _processedVideoUrl;
   String? _processedThumbnailUrl;
   bool _isLoading = true;
   bool _hasError = false;
+  String? _errorMessage;
   bool _isInitialized = false;
   bool _showOverlay = true;
+  bool _isRouteActive = true;
+  int _sourceGeneration = 0;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed &&
+        (_controller?.value.isPlaying ?? false)) {
+      _controller?.pause();
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final isActive = TickerMode.of(context);
+    if (_isRouteActive == isActive) return;
+    _isRouteActive = isActive;
+    if (!isActive) {
+      _controller?.pause();
+    } else if (widget.autoPlay) {
+      _startPlayback(playWhenReady: true);
+    }
+  }
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _processVideo();
   }
 
@@ -58,49 +90,54 @@ class _ReelVideoWidgetState extends State<ReelVideoWidget> {
     if (oldWidget.videoUrl != widget.videoUrl ||
         oldWidget.thumbnailUrl != widget.thumbnailUrl) {
       _processVideo();
+    } else if (oldWidget.autoPlay != widget.autoPlay) {
+      if (widget.autoPlay) {
+        _startPlayback(playWhenReady: true);
+      } else {
+        _controller?.pause();
+      }
     }
   }
 
   Future<void> _processVideo() async {
+    final generation = ++_sourceGeneration;
+    final previousController = _controller;
+    _controller = null;
+    _isInitialized = false;
+    await previousController?.dispose();
+    if (!mounted || generation != _sourceGeneration) return;
     setState(() {
       _isLoading = true;
       _hasError = false;
+      _errorMessage = null;
+      _showOverlay = true;
     });
 
     try {
-      // Process video URL with fallback (supports Hive keys, data URLs, or network URLs)
-      final processedVideo =
-          await VideoStorageService.getVideoWithFallback(widget.videoUrl);
-
-      // Process thumbnail URL with fallback if provided
+      // Resolve only the preview image here. Reading a Hive video can load
+      // tens of megabytes, so defer it until this reel is actually played.
       String? processedThumbnail;
       if (widget.thumbnailUrl != null && widget.thumbnailUrl!.isNotEmpty) {
         processedThumbnail = await VideoStorageService.getThumbnailWithFallback(
             widget.thumbnailUrl!);
       }
 
-      if (mounted) {
+      if (mounted && generation == _sourceGeneration) {
         setState(() {
-          _processedVideoUrl = processedVideo;
+          _processedVideoUrl = null;
           _processedThumbnailUrl = processedThumbnail;
           _isLoading = false;
         });
 
-        // Only attempt to initialize a controller when we have a real playable source
-        if (_processedVideoUrl != null &&
-            !_processedVideoUrl!.startsWith('placeholder://')) {
-          await _initializeVideoPlayer();
-        } else {
-          // No playable source; keep as non-error so UI shows thumbnail/placeholder
-          setState(() {
-            _hasError = false;
-            _isInitialized = false;
-          });
+        // Keep lists and off-screen reels lightweight. Initialize a decoder only
+        // for the visible autoplaying reel or after the user taps the preview.
+        if (widget.autoPlay && _isRouteActive) {
+          await _startPlayback(playWhenReady: true);
         }
       }
     } catch (e) {
       print('Error processing video: $e');
-      if (mounted) {
+      if (mounted && generation == _sourceGeneration) {
         setState(() {
           _hasError = true;
           _isLoading = false;
@@ -109,55 +146,68 @@ class _ReelVideoWidgetState extends State<ReelVideoWidget> {
     }
   }
 
-  Future<void> _initializeVideoPlayer() async {
+  Future<void> _startPlayback({bool playWhenReady = false}) async {
+    if (!mounted || !_isRouteActive) return;
+    if (_isInitialized && _controller != null) {
+      if (playWhenReady) {
+        await _controller!.play();
+        if (mounted) setState(() => _showOverlay = false);
+      }
+      return;
+    }
+    if (_controller != null || _isLoading) return;
+    final generation = _sourceGeneration;
+    String? source = _processedVideoUrl;
+    VideoPlayerController? controller;
     try {
-      if (_processedVideoUrl == null) return;
-
-      // Dispose previous controller
-      await _controller?.dispose();
+      setState(() => _isLoading = true);
+      source ??=
+          await VideoStorageService.getVideoWithFallback(widget.videoUrl);
+      if (!mounted || generation != _sourceGeneration) return;
+      _processedVideoUrl = source;
+      if (source.startsWith('placeholder://')) {
+        _processedVideoUrl = null;
+        setState(() {
+          _isLoading = false;
+          _hasError = true;
+          _errorMessage = widget.videoUrl.isEmpty
+              ? 'This reel has no video attached.'
+              : 'This video is only on the uploader’s device. Ask the store to upload it again.';
+        });
+        return;
+      }
 
       // Create new controller based on video type
-      if (_processedVideoUrl!.startsWith('data:video/')) {
+      if (source.startsWith('data:video/')) {
         // For base64 videos
         if (kIsWeb) {
           // On web, play data URLs directly via network controller
           print('Web platform: playing base64 via data URL');
-          _controller =
-              VideoPlayerController.networkUrl(Uri.parse(_processedVideoUrl!));
+          controller = VideoPlayerController.networkUrl(Uri.parse(source));
         } else {
           // On mobile/desktop, write to a temp file and play
-          print('Non-web platform: converting base64 to temporary file');
-          final tempFile = await _createTempVideoFile(_processedVideoUrl!);
-          _controller = VideoPlayerController.file(tempFile);
+          final tempFile = await _createTempVideoFile(source);
+          if (!mounted || generation != _sourceGeneration) return;
+          controller = VideoPlayerController.file(tempFile);
         }
       } else {
-        // Handle network URL - but first check if it's a known problematic URL
-        if (_processedVideoUrl!.contains('sample-videos.com') ||
-            _processedVideoUrl!.contains('commondatastorage.googleapis.com') ||
-            _processedVideoUrl!.startsWith('placeholder://')) {
-          print(
-              'Detected placeholder or problematic video URL, showing thumbnail instead');
-          setState(() {
-            _isInitialized =
-                false; // Don't initialize video player for problematic URLs
-          });
-          return;
-        }
-
-        // Handle network URL
-        _controller =
-            VideoPlayerController.networkUrl(Uri.parse(_processedVideoUrl!));
+        controller = VideoPlayerController.networkUrl(Uri.parse(source));
       }
 
-      await _controller!.initialize();
+      final initializedController = controller;
+      await initializedController.initialize();
+      if (!mounted || generation != _sourceGeneration) {
+        await initializedController.dispose();
+        return;
+      }
+      _controller = initializedController;
 
       // Listen to playback to show/hide overlay and detect completion
-      _controller!.addListener(() {
+      initializedController.addListener(() {
         if (!mounted) return;
-        final controller = _controller!;
-        final isPlaying = controller.value.isPlaying;
-        final position = controller.value.position;
-        final duration = controller.value.duration;
+        final isPlaying = initializedController.value.isPlaying;
+        final position = initializedController.value.position;
+        final duration = initializedController.value.duration;
         // Hide overlay while playing, show when paused
         if (_showOverlay == isPlaying) {
           setState(() {
@@ -175,42 +225,34 @@ class _ReelVideoWidgetState extends State<ReelVideoWidget> {
       if (mounted) {
         setState(() {
           _isInitialized = true;
+          _isLoading = false;
+          _showOverlay = !playWhenReady || !_isRouteActive;
         });
 
-        if (widget.autoPlay) {
-          _controller!.play();
+        if (playWhenReady && _isRouteActive) {
+          await initializedController.play();
         }
       }
     } catch (e) {
       print('Error initializing video player: $e');
-      if (mounted) {
+      await controller?.dispose();
+      if (_controller == controller) _controller = null;
+      if (mounted && generation == _sourceGeneration) {
         setState(() {
           _hasError = true;
+          _errorMessage =
+              'Video could not start. Check your connection and try again.';
+          _isLoading = false;
           _isInitialized = false; // Ensure we don't try to show video player
         });
       }
     }
   }
 
-  Uint8List _decodeBase64Video(String base64String) {
-    try {
-      // Remove data URL prefix if present
-      final base64Data = base64String.contains(',')
-          ? base64String.split(',')[1]
-          : base64String;
-
-      return base64Decode(base64Data);
-    } catch (e) {
-      print('Error decoding base64 video: $e');
-      // Return empty bytes
-      return Uint8List(0);
-    }
-  }
-
   Future<File> _createTempVideoFile(String base64VideoUrl) async {
     try {
-      // Decode base64 video data
-      final videoBytes = _decodeBase64Video(base64VideoUrl);
+      // Keep large data URLs from blocking Flutter's UI isolate.
+      final videoBytes = await compute(_decodeBase64Video, base64VideoUrl);
 
       // Get temporary directory
       final tempDir = await getTemporaryDirectory();
@@ -232,6 +274,8 @@ class _ReelVideoWidgetState extends State<ReelVideoWidget> {
 
   @override
   void dispose() {
+    _sourceGeneration++;
+    WidgetsBinding.instance.removeObserver(this);
     _controller?.dispose();
     super.dispose();
   }
@@ -272,7 +316,41 @@ class _ReelVideoWidgetState extends State<ReelVideoWidget> {
         color: Colors.grey[300],
         borderRadius: widget.borderRadius,
       ),
-      child: widget.errorWidget ?? _buildPlaceholderWidget(),
+      child: widget.errorWidget ??
+          Center(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.error_outline,
+                      color: Colors.white70, size: 32),
+                  const SizedBox(height: 8),
+                  Text(
+                    _errorMessage ?? 'Video could not be played.',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white70),
+                  ),
+                  if (_processedVideoUrl != null &&
+                      !_processedVideoUrl!.startsWith('placeholder://')) ...[
+                    const SizedBox(height: 8),
+                    TextButton.icon(
+                      onPressed: () {
+                        setState(() {
+                          _hasError = false;
+                          _errorMessage = null;
+                        });
+                        _startPlayback(playWhenReady: true);
+                      },
+                      icon: const Icon(Icons.refresh, color: Colors.white),
+                      label: const Text('Try again',
+                          style: TextStyle(color: Colors.white)),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
     );
   }
 
@@ -317,11 +395,17 @@ class _ReelVideoWidgetState extends State<ReelVideoWidget> {
                         color: Colors.black.withOpacity(0.6),
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(
-                        Icons.play_arrow,
-                        color: Colors.white,
-                        size: 30,
-                      ),
+                      child: _isLoading
+                          ? const Padding(
+                              padding: EdgeInsets.all(18),
+                              child: CircularProgressIndicator(
+                                  strokeWidth: 2, color: Colors.white),
+                            )
+                          : const Icon(
+                              Icons.play_arrow,
+                              color: Colors.white,
+                              size: 30,
+                            ),
                     ),
                   ),
                 ),
@@ -403,7 +487,10 @@ class _ReelVideoWidgetState extends State<ReelVideoWidget> {
   }
 
   void _togglePlayPause() {
-    if (_controller == null) return;
+    if (_controller == null) {
+      _startPlayback(playWhenReady: true);
+      return;
+    }
     if (_controller!.value.isPlaying) {
       _controller!.pause();
       setState(() {

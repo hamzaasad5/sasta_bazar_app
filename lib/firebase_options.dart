@@ -43,7 +43,7 @@ class DefaultFirebaseOptions {
 
   // Replace these values with your actual Firebase project configuration
   // You can find these values in your Firebase Console > Project Settings > General > Your apps
-  
+
   static const FirebaseOptions web = FirebaseOptions(
     apiKey: 'AIzaSyCEYgb_OiEBfGdqUwA9UadRRuE2cEVta8Y',
     appId: '1:527610996734:web:c3c09070c5b41fb10a82af',
@@ -55,20 +55,20 @@ class DefaultFirebaseOptions {
   );
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyCEYgb_OiEBfGdqUwA9UadRRuE2cEVta8Y',
-    appId: '1:527610996734:android:43c1d510ed2eaaa70a82af',
-    messagingSenderId: '527610996734',
-    projectId: 'ecommerce-flutter-app-5f7ba',
-    storageBucket: 'ecommerce-flutter-app-5f7ba.appspot.com',
+    apiKey: 'AIzaSyD_km1BPUc4-VMHsppaWUasCbha_4Annes',
+    appId: '1:508364122173:android:68900487f0c09fd2dba254',
+    messagingSenderId: '508364122173',
+    projectId: 'sasta-bazar-by-nabeela-adnan',
+    storageBucket: 'sasta-bazar-by-nabeela-adnan.firebasestorage.app',
   );
 
   static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'AIzaSyCEYgb_OiEBfGdqUwA9UadRRuE2cEVta8Y',
-    appId: '1:527610996734:ios:1b66a5d524638ed90a82af',
-    messagingSenderId: '527610996734',
-    projectId: 'ecommerce-flutter-app-5f7ba',
-    storageBucket: 'ecommerce-flutter-app-5f7ba.appspot.com',
-    iosBundleId: 'com.example.ecommerceFlutterApp',
+    apiKey: 'AIzaSyDC6HSUk7oYw08MOcPZyEO8M4qiC4RuzPY',
+    appId: '1:508364122173:ios:d5b17a661de684badba254',
+    messagingSenderId: '508364122173',
+    projectId: 'sasta-bazar-by-nabeela-adnan',
+    storageBucket: 'sasta-bazar-by-nabeela-adnan.firebasestorage.app',
+    iosBundleId: 'com.sastabazar.sastabazar-app',
   );
 
   static const FirebaseOptions macos = FirebaseOptions(

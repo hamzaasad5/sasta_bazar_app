@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../services/firebase_service.dart';
+import '../services/data_status.dart';
 
 class AddressModel {
   final String id;
@@ -48,7 +48,7 @@ class AddressModel {
       };
 }
 
-class AddressProvider extends ChangeNotifier {
+class AddressProvider extends SafeChangeNotifier {
   final List<AddressModel> _addresses = [];
   bool _isLoading = false;
   String? _error;
@@ -65,14 +65,16 @@ class AddressProvider extends ChangeNotifier {
       final snap = await FirebaseService.firestore
           .collection('addresses')
           .where('userId', isEqualTo: userId)
-          .get();
+          .get()
+          .timeout(dataReadTimeout);
       _addresses
         ..clear()
         ..addAll(snap.docs.map(AddressModel.fromDoc));
       // Ensure only one default
       if (_addresses.where((a) => a.isDefault).length > 1) {
         final first = _addresses.firstWhere((a) => a.isDefault);
-        for (final a in _addresses.where((a) => a.isDefault && a.id != first.id)) {
+        for (final a
+            in _addresses.where((a) => a.isDefault && a.id != first.id)) {
           await FirebaseService.firestore
               .collection('addresses')
               .doc(a.id)
@@ -80,7 +82,7 @@ class AddressProvider extends ChangeNotifier {
         }
       }
     } catch (e) {
-      _error = e.toString();
+      _error = dataErrorMessage(e);
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -98,7 +100,8 @@ class AddressProvider extends ChangeNotifier {
     final snap = await FirebaseService.firestore
         .collection('addresses')
         .where('userId', isEqualTo: userId)
-        .get();
+        .get()
+        .timeout(dataReadTimeout);
     for (final d in snap.docs) {
       batch.update(d.reference, {'isDefault': d.id == addressId});
     }
@@ -111,8 +114,16 @@ class AddressProvider extends ChangeNotifier {
     await loadUserAddresses(userId);
   }
 
-  AddressModel? get defaultAddress =>
-      _addresses.firstWhere((a) => a.isDefault, orElse: () => _addresses.isNotEmpty ? _addresses.first : AddressModel(id: '', userId: '', name: '', phone: '', address: '', city: '', postalCode: '', isDefault: false));
+  AddressModel? get defaultAddress => _addresses.firstWhere((a) => a.isDefault,
+      orElse: () => _addresses.isNotEmpty
+          ? _addresses.first
+          : AddressModel(
+              id: '',
+              userId: '',
+              name: '',
+              phone: '',
+              address: '',
+              city: '',
+              postalCode: '',
+              isDefault: false));
 }
-
-

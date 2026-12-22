@@ -16,7 +16,7 @@ class AdminDrawer extends StatelessWidget {
       child: ListView(
         padding: EdgeInsets.zero,
         children: [
-         const DrawerHeader(
+          const DrawerHeader(
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 colors: [AppTheme.primaryColor, Colors.orange],
@@ -55,7 +55,8 @@ class AdminDrawer extends StatelessWidget {
                             color: AppTheme.primaryColor.withOpacity(0.2),
                             borderRadius: BorderRadius.circular(8),
                           ),
-                          child: const Icon(Icons.person, color: AppTheme.primaryColor, size: 24),
+                          child: const Icon(Icons.person,
+                              color: AppTheme.primaryColor, size: 24),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -99,7 +100,7 @@ class AdminDrawer extends StatelessWidget {
             context,
             icon: Icons.dashboard,
             title: 'Dashboard',
-            onTap: () => context.push(AppRoutesConst.adminDashboard),
+            onTap: () {},
           ),
           _buildDrawerItem(
             context,
@@ -157,11 +158,13 @@ class AdminDrawer extends StatelessWidget {
               style: TextStyle(color: Colors.white, fontSize: 16),
             ),
             onTap: () async {
+              final authProvider = context.read<AuthProvider>();
               Navigator.pop(context); // Close drawer first
-              print("Logout tapped"); // Debug
-              await context.read<AuthProvider>().logout();
-              if (context.mounted) {
-                context.push(AppRoutesConst.login);
+              final didSignOut = await authProvider.logout();
+              if (!didSignOut && context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                    content: Text(authProvider.error ??
+                        'Could not log out. Please try again.')));
               }
             },
           ),
@@ -171,7 +174,9 @@ class AdminDrawer extends StatelessWidget {
   }
 
   Widget _buildDrawerItem(BuildContext context,
-      {required IconData icon, required String title, required VoidCallback onTap}) {
+      {required IconData icon,
+      required String title,
+      required VoidCallback onTap}) {
     return ListTile(
       leading: Icon(icon, color: Colors.white),
       title: Text(
@@ -179,13 +184,12 @@ class AdminDrawer extends StatelessWidget {
         style: const TextStyle(color: Colors.white, fontSize: 16),
       ),
       onTap: () {
+        Navigator.pop(context);
         onTap();
       },
     );
   }
 }
-
-
 
 void _showProfileDialog(BuildContext context) {
   showDialog(

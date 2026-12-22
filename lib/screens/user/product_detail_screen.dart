@@ -8,34 +8,33 @@ import '../../core/providers/product_provider.dart';
 import '../../core/providers/wishlist_provider.dart';
 import '../../core/providers/review_provider.dart';
 import '../../core/providers/auth_provider.dart';
+import '../../core/models/product_model.dart';
 import '../../core/models/review_model.dart';
-import '../../core/widgets/custom_widgets.dart';
 import '../../core/widgets/product_image_widget.dart';
+import '../../core/widgets/cart_icon_button.dart';
+import '../../core/widgets/shop_widgets.dart';
 
 class ProductDetailScreen extends StatefulWidget {
   final String productId;
-  const ProductDetailScreen({Key? key, required this.productId})
-      : super(key: key);
-
+  const ProductDetailScreen({super.key, required this.productId});
   @override
   State<ProductDetailScreen> createState() => _ProductDetailScreenState();
 }
 
 class _ProductDetailScreenState extends State<ProductDetailScreen> {
-  int quantity = 1;
-  PageController _pageController = PageController();
-  int _currentImageIndex = 0;
-  String _selectedSize = '';
-  final TextEditingController _reviewController = TextEditingController();
-  double _userRating = 5.0;
-
+  final _pageController = PageController();
+  int _image = 0;
+  int _quantity = 1;
+  String? _size;
   @override
   void initState() {
     super.initState();
-    // Load wishlist when screen initializes
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       context.read<WishlistProvider>().loadWishlist();
       context.read<ReviewProvider>().loadProductReviews(widget.productId);
+      if (context.read<ProductProvider>().getProductById(widget.productId) ==
+          null) context.read<ProductProvider>().ensureLoaded();
     });
   }
 
@@ -47,616 +46,452 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final provider = context.watch<ProductProvider>();
+    final product = provider.getProductById(widget.productId);
+    final available =
+        product != null && product.isAvailable && product.stockQuantity > 0;
     return Scaffold(
-      backgroundColor: AppTheme.backgroundColor,
       appBar: AppBar(
-        backgroundColor: AppTheme.backgroundColor,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => context.push('/'),
-        ),
-        actions: [
-          Consumer<WishlistProvider>(
-            builder: (context, wishlistProvider, child) {
-              final isInWishlist =
-                  wishlistProvider.isInWishlist(widget.productId);
-              return IconButton(
-                icon: Icon(
-                  isInWishlist ? Icons.favorite : Icons.favorite_border,
-                  color: isInWishlist ? Colors.red : Colors.white,
-                ),
-                onPressed: () async {
-                  await wishlistProvider.toggleWishlist(widget.productId);
-                  if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          isInWishlist
-                              ? 'Removed from wishlist'
-                              : 'Added to wishlist',
-                        ),
-                        backgroundColor:
-                            isInWishlist ? Colors.orange : Colors.green,
-                        duration: const Duration(seconds: 2),
-                      ),
-                    );
-                  }
-                },
-              );
-            },
-          ),
-        ],
-      ),
-      body: Consumer<ProductProvider>(
-        builder: (context, productProvider, child) {
-          final product = productProvider.getProductById(widget.productId);
-
-          if (product == null) {
-            return const Center(child: LoadingWidget());
-          }
-
-          return Column(
-            children: [
-              // Product Images
-              Expanded(
-                flex: 4,
-                child: Container(
-                  width: double.infinity,
-                  child: Stack(
-                    children: [
-                      // Image carousel
-                      PageView.builder(
-                        controller: _pageController,
-                        itemCount: product.images.length,
-                        onPageChanged: (index) {
-                          setState(() {
-                            _currentImageIndex = index;
-                          });
-                        },
-                        itemBuilder: (context, index) {
-                          return ProductImageWidget(
-                            imageUrl: product.images[index],
-                            fit: BoxFit.contain,
-                            width: double.infinity,
-                            height: double.infinity,
-                          );
-                        },
-                      ),
-                      // Image counter
-                      if (product.images.length > 1)
-                        Positioned(
-                          top: 12,
-                          right: 12,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: Colors.black.withOpacity(0.7),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Text(
-                              '${_currentImageIndex + 1}/${product.images.length}',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ),
-                      // Image navigation dots
-                      if (product.images.length > 1)
-                        Positioned(
-                          bottom: 12,
-                          left: 0,
-                          right: 0,
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: List.generate(
-                              product.images.length,
-                              (index) => Container(
-                                margin:
-                                    const EdgeInsets.symmetric(horizontal: 3),
-                                width: 8,
-                                height: 8,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: index == _currentImageIndex
-                                      ? Colors.white
-                                      : Colors.white.withOpacity(0.5),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-
-              // Product Details
-              Expanded(
-                flex: 2,
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        product.title,
-                        style: AppTheme.headingStyle.copyWith(fontSize: 24),
-                      ),
-
-                      const SizedBox(height: 8),
-
-                      Text(
-                        '₨${product.price.toStringAsFixed(2)}',
-                        style: const TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.bold,
-                          color: AppTheme.primaryColor,
-                        ),
-                      ),
-
-                      const SizedBox(height: 16),
-
-                      Row(
-                        children: [
-                          const Icon(Icons.star, color: Colors.amber, size: 20),
-                          const SizedBox(width: 4),
-                          Text(
-                            '${product.rating.toStringAsFixed(1)}',
-                            style: const TextStyle(
-                                color: Colors.white, fontSize: 16),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            '(${product.reviewCount} reviews)',
-                            style: const TextStyle(
-                                color: Colors.grey, fontSize: 14),
-                          ),
-                        ],
-                      ),
-
-                      const SizedBox(height: 16),
-
-                      // Size Selection
-                      const Text('Select Size:',
-                          style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold)),
-                      const SizedBox(height: 8),
-                      SizedBox(
-                        height: 40,
-                        child: ListView.builder(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: product.availableSizes.length,
-                          itemBuilder: (context, index) {
-                            final size = product.availableSizes[index];
-                            final isSelected = _selectedSize == size;
-
-                            // Initialize selected size if not set
-                            if (_selectedSize.isEmpty && index == 0) {
-                              _selectedSize = size;
-                            }
-
-                            return GestureDetector(
-                              onTap: () {
-                                setState(() {
-                                  _selectedSize = size;
-                                });
-                              },
-                              child: Container(
-                                margin: const EdgeInsets.only(right: 8),
-                                padding:
-                                    const EdgeInsets.symmetric(horizontal: 16),
-                                decoration: BoxDecoration(
-                                  color: isSelected
-                                      ? AppTheme.primaryColor
-                                      : Colors.transparent,
-                                  border:
-                                      Border.all(color: AppTheme.primaryColor),
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                alignment: Alignment.center,
-                                child: Text(
-                                  size,
+          title: const Text('A closer look'),
+          centerTitle: false,
+          leading: IconButton(
+              tooltip: 'Back',
+              icon: const Icon(Icons.arrow_back_rounded),
+              onPressed: () => context.canPop()
+                  ? context.pop()
+                  : context.go(AppRoutesConst.products)),
+          actions: [
+            Consumer<WishlistProvider>(
+                builder: (context, wishlist, _) => IconButton(
+                    tooltip: wishlist.isInWishlist(widget.productId)
+                        ? 'Remove from wishlist'
+                        : 'Save to wishlist',
+                    icon: Icon(
+                        wishlist.isInWishlist(widget.productId)
+                            ? Icons.favorite_rounded
+                            : Icons.favorite_border_rounded,
+                        color: AppTheme.primaryColor),
+                    onPressed: () =>
+                        wishlist.toggleWishlist(widget.productId))),
+            CartIconButton(onPressed: () => context.push(AppRoutesConst.cart)),
+            const SizedBox(width: 8)
+          ]),
+      body: SafeArea(
+          top: false,
+          bottom: false,
+          child: product == null
+              ? provider.isLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : ShopEmptyState(
+                      icon: Icons.search_off_rounded,
+                      title: 'This find is unavailable',
+                      message: provider.error ?? 'Explore the collection for something else you’ll love.',
+                      actionLabel: 'Back to shop',
+                      onAction: () => context.go(AppRoutesConst.products))
+              : Center(
+                  child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 760),
+                      child: ListView(
+                          padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+                          children: [
+                            ClipRRect(
+                                borderRadius: BorderRadius.circular(28),
+                                child: AspectRatio(
+                                    aspectRatio: 1.05,
+                                    child: ColoredBox(
+                                        color: AppTheme.surfaceColor,
+                                        child: Stack(
+                                            fit: StackFit.expand,
+                                            children: [
+                                              if (product.images.isEmpty)
+                                                const Icon(Icons.image_outlined,
+                                                    size: 64,
+                                                    color:
+                                                        AppTheme.primaryColor)
+                                              else
+                                                PageView.builder(
+                                                    controller: _pageController,
+                                                    itemCount:
+                                                        product.images.length,
+                                                    onPageChanged: (value) =>
+                                                        setState(() =>
+                                                            _image = value),
+                                                    itemBuilder: (context,
+                                                            index) =>
+                                                        ProductImageWidget(
+                                                            imageUrl: product
+                                                                .images[index],
+                                                            fit: BoxFit
+                                                                .contain)),
+                                              if (product.images.length > 1)
+                                                Positioned(
+                                                    bottom: 16,
+                                                    left: 0,
+                                                    right: 0,
+                                                    child: Center(
+                                                        child: Container(
+                                                            padding: const EdgeInsets
+                                                                .symmetric(
+                                                                horizontal: 14,
+                                                                vertical: 7),
+                                                            decoration: BoxDecoration(
+                                                                color: Colors
+                                                                    .black87,
+                                                                borderRadius:
+                                                                    BorderRadius.circular(
+                                                                        30)),
+                                                            child: Text(
+                                                                '${_image + 1} / ${product.images.length}',
+                                                                style: const TextStyle(
+                                                                    fontSize:
+                                                                        11,
+                                                                    color: AppTheme
+                                                                        .secondaryColor))))),
+                                            ])))),
+                            const SizedBox(height: 24),
+                            Text(product.category.toUpperCase(),
+                                style: const TextStyle(
+                                    color: AppTheme.primaryColor,
+                                    fontSize: 11,
+                                    letterSpacing: 2,
+                                    fontWeight: FontWeight.w600)),
+                            const SizedBox(height: 8),
+                            Text(product.title,
+                                style: const TextStyle(
+                                    fontSize: 28,
+                                    height: 1.25,
+                                    fontWeight: FontWeight.w600,
+                                    letterSpacing: -.7)),
+                            const SizedBox(height: 12),
+                            Text(shopPrice(product.price),
+                                style: const TextStyle(
+                                    color: AppTheme.primaryColor,
+                                    fontSize: 27,
+                                    fontWeight: FontWeight.w700)),
+                            const SizedBox(height: 12),
+                            Wrap(spacing: 16, runSpacing: 8, children: [
+                              Row(mainAxisSize: MainAxisSize.min, children: [
+                                const Icon(Icons.star_rounded,
+                                    color: AppTheme.primaryColor, size: 18),
+                                const SizedBox(width: 5),
+                                Flexible(
+                                    child: Text(
+                                        '${product.rating.toStringAsFixed(1)}  (${product.reviewCount} reviews)',
+                                        style: const TextStyle(
+                                            fontSize: 12,
+                                            color:
+                                                AppTheme.textSecondaryColor)))
+                              ]),
+                              Text(available ? 'In stock' : 'Out of stock',
+                                  style: const TextStyle(
+                                      color: AppTheme.secondaryColor,
+                                      fontSize: 12)),
+                            ]),
+                            const SizedBox(height: 24),
+                            const Divider(),
+                            const SizedBox(height: 16),
+                            if (product.availableSizes.isNotEmpty) ...[
+                              const Text('Find your fit',
                                   style: TextStyle(
-                                    color: isSelected
-                                        ? Colors.black
-                                        : Colors.white,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-
-                      const SizedBox(height: 16),
-
-                      Row(
-                        children: [
-                          const Text('Quantity:',
-                              style:
-                                  TextStyle(color: Colors.white, fontSize: 16)),
-                          const SizedBox(width: 16),
-                          Container(
-                            decoration: BoxDecoration(
-                              border: Border.all(color: Colors.grey),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                IconButton(
-                                  onPressed: () {
-                                    if (quantity > 1)
-                                      setState(() => quantity--);
-                                  },
-                                  icon: const Icon(Icons.remove,
-                                      color: Colors.white),
-                                ),
-                                Text('$quantity',
-                                    style: const TextStyle(
-                                        color: Colors.white, fontSize: 16)),
-                                IconButton(
-                                  onPressed: () => setState(() => quantity++),
-                                  icon: const Icon(Icons.add,
-                                      color: Colors.white),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-
-                      const SizedBox(height: 16),
-
-                      const Text(
-                        'Description',
-                        style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        product.description,
-                        style: const TextStyle(
-                            color: Colors.grey, fontSize: 14, height: 1.5),
-                      ),
-
-                      const SizedBox(height: 24),
-
-                      // Reviews Section
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text(
-                            'Reviews',
-                            style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold),
-                          ),
-                          Consumer<AuthProvider>(
-                            builder: (context, authProvider, child) {
-                              return authProvider.isLoggedIn
-                                  ? TextButton(
-                                      onPressed: () =>
-                                          _showAddReviewDialog(context),
-                                      child: const Text('Add Review'),
-                                    )
-                                  : TextButton(
-                                      onPressed: () {
-                                        ScaffoldMessenger.of(context)
-                                            .showSnackBar(const SnackBar(
-                                                content: Text(
-                                                    'Please login to add a review')));
-                                      },
-                                      child: const Text('Login to Review'),
-                                    );
-                            },
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Consumer<ReviewProvider>(
-                        builder: (context, reviewProvider, child) {
-                          if (reviewProvider.isLoading) {
-                            return const Center(
-                                child: CircularProgressIndicator());
-                          }
-
-                          if (reviewProvider.productReviews.isEmpty) {
-                            return const Center(
-                              child: Padding(
-                                padding: EdgeInsets.all(16.0),
-                                child: Text('Add Review here!',
-                                    style: TextStyle(color: Colors.grey)),
-                              ),
-                            );
-                          }
-
-                          return ListView.builder(
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            itemCount: reviewProvider.productReviews.length,
-                            itemBuilder: (context, index) {
-                              final review =
-                                  reviewProvider.productReviews[index];
-                              return Card(
-                                color: AppTheme.surfaceColor,
-                                margin: const EdgeInsets.only(bottom: 8.0),
-                                child: Padding(
-                                  padding: const EdgeInsets.all(12.0),
-                                  child: Column(
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.w600)),
+                              const SizedBox(height: 12),
+                              Wrap(
+                                  spacing: 10,
+                                  runSpacing: 10,
+                                  children: product.availableSizes
+                                      .map((size) => ChoiceChip(
+                                          label: Text(size),
+                                          selected: (_size ??
+                                                  product
+                                                      .availableSizes.first) ==
+                                              size,
+                                          showCheckmark: false,
+                                          onSelected: (_) =>
+                                              setState(() => _size = size)))
+                                      .toList()),
+                              const SizedBox(height: 24),
+                            ],
+                            Row(children: [
+                              const Expanded(
+                                  child: Text('Quantity',
+                                      style: TextStyle(
+                                          fontSize: 17,
+                                          fontWeight: FontWeight.w600))),
+                              DecoratedBox(
+                                  decoration: BoxDecoration(
+                                      color: AppTheme.surfaceColor,
+                                      borderRadius: BorderRadius.circular(14),
+                                      border: Border.all(color: shopBorder)),
+                                  child: Row(children: [
+                                    IconButton(
+                                        tooltip: 'Decrease quantity',
+                                        onPressed: _quantity > 1
+                                            ? () => setState(() => _quantity--)
+                                            : null,
+                                        icon: const Icon(Icons.remove_rounded,
+                                            size: 19)),
+                                    Text('$_quantity'),
+                                    IconButton(
+                                        tooltip: 'Increase quantity',
+                                        onPressed: _quantity <
+                                                product.stockQuantity
+                                            ? () => setState(() => _quantity++)
+                                            : null,
+                                        icon: const Icon(Icons.add_rounded,
+                                            size: 19)),
+                                  ])),
+                            ]),
+                            const SizedBox(height: 24),
+                            ShopPanel(
+                                child: Column(
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      Row(
-                                        children: [
-                                          const CircleAvatar(
-                                            backgroundColor:
-                                                AppTheme.primaryColor,
-                                            child: Icon(Icons.person,
-                                                color: Colors.black),
-                                          ),
-                                          const SizedBox(width: 8),
-                                          Expanded(
-                                            child: Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                Text(
-                                                  review.userName ?? 'User',
-                                                  style: const TextStyle(
-                                                      fontWeight:
-                                                          FontWeight.bold,
-                                                      color: Colors.white),
-                                                ),
-                                                Text(
-                                                  review.createdAt
-                                                      .toString()
-                                                      .substring(0, 10),
-                                                  style: const TextStyle(
-                                                      color: Colors.grey,
-                                                      fontSize: 12),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                          Row(
-                                            children: List.generate(
-                                              5,
-                                              (i) => Icon(
-                                                i < review.rating
-                                                    ? Icons.star
-                                                    : Icons.star_border,
-                                                color: Colors.amber,
-                                                size: 16,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 8),
-                                      Text(review.comment,
-                                          style: const TextStyle(
-                                              color: Colors.white)),
-                                    ],
-                                  ),
-                                ),
-                              );
-                            },
-                          );
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          );
-        },
-      ),
-      bottomNavigationBar: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: AppTheme.surfaceColor,
-          border: Border(top: BorderSide(color: Colors.grey[800]!)),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: ElevatedButton(
-                onPressed: () {
-                  final cartProvider = context.read<CartProvider>();
-                  final productProvider = context.read<ProductProvider>();
-                  final product =
-                      productProvider.getProductById(widget.productId);
-
-                  if (product != null) {
-                    if (_selectedSize.isEmpty) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Please select a size'),
-                          backgroundColor: Colors.red,
-                        ),
-                      );
-                      return;
-                    }
-
-                    cartProvider.addToCart(product, quantity, _selectedSize);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                            '${product.title} (Size: $_selectedSize) added to cart'),
-                        backgroundColor: AppTheme.primaryColor,
-                      ),
-                    );
-                  }
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppTheme.primaryColor,
-                  foregroundColor: Colors.black,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
-                ),
-                child: const Text('Add to Cart',
-                    style:
-                        TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: ElevatedButton(
-                onPressed: () => context.push(AppRoutesConst.checkout),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.green,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
-                ),
-                child: const Text('Buy Now',
-                    style:
-                        TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-              ),
-            ),
-          ],
-        ),
-      ),
+                                  const Text('The details',
+                                      style: TextStyle(
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.w600)),
+                                  const SizedBox(height: 10),
+                                  Text(product.description,
+                                      style: const TextStyle(
+                                          color: AppTheme.textSecondaryColor,
+                                          fontSize: 13,
+                                          height: 1.8))
+                                ])),
+                            ShopHeading(
+                                title: 'From the community',
+                                actionLabel: 'Write a review',
+                                onAction: () => _review(context)),
+                            Consumer<ReviewProvider>(
+                                builder: (context, reviews, _) {
+                              if (reviews.isLoading)
+                                return const Padding(
+                                    padding: EdgeInsets.all(24),
+                                    child: Center(
+                                        child: CircularProgressIndicator()));
+                              if (reviews.error != null)
+                                return const Text(
+                                    'Reviews could not be loaded. Please try again later.',
+                                    style: TextStyle(
+                                        color: AppTheme.textSecondaryColor));
+                              final items = reviews.productReviews
+                                  .where((review) =>
+                                      review.productId == widget.productId)
+                                  .toList();
+                              if (items.isEmpty)
+                                return const Text(
+                                    'Tried it? Be the first to share your thoughts.',
+                                    style: TextStyle(
+                                        color: AppTheme.textSecondaryColor,
+                                        fontSize: 13));
+                              return Column(
+                                  children: items
+                                      .map((review) => Padding(
+                                          padding:
+                                              const EdgeInsets.only(bottom: 12),
+                                          child: ShopPanel(
+                                              child: Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                Row(children: [
+                                                  Expanded(
+                                                      child: Text(
+                                                          review.userName ??
+                                                              'Customer',
+                                                          style: const TextStyle(
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w600))),
+                                                  const Icon(Icons.star_rounded,
+                                                      size: 16,
+                                                      color: AppTheme
+                                                          .primaryColor),
+                                                  Text(
+                                                      ' ${review.rating.toStringAsFixed(1)}',
+                                                      style: const TextStyle(
+                                                          fontSize: 12))
+                                                ]),
+                                                const SizedBox(height: 10),
+                                                Text(review.comment,
+                                                    style: const TextStyle(
+                                                        color: AppTheme
+                                                            .textSecondaryColor,
+                                                        height: 1.6)),
+                                              ]))))
+                                      .toList());
+                            }),
+                          ])))),
+      bottomNavigationBar: product == null
+          ? null
+          : SafeArea(
+              top: false,
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+                decoration: const BoxDecoration(
+                    color: AppTheme.surfaceColor,
+                    border: Border(top: BorderSide(color: shopBorder))),
+                child: Row(children: [
+                  IconButton.outlined(
+                      tooltip: 'Add to bag',
+                      onPressed: available ? () => _add(product) : null,
+                      style: IconButton.styleFrom(
+                          padding: const EdgeInsets.all(16),
+                          foregroundColor: AppTheme.primaryColor),
+                      icon: const Icon(Icons.shopping_bag_outlined)),
+                  const SizedBox(width: 12),
+                  Expanded(
+                      child: FilledButton(
+                          onPressed: available
+                              ? () {
+                                  if (_add(product, showMessage: false))
+                                    context.push(AppRoutesConst.checkout);
+                                }
+                              : null,
+                          child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 5),
+                              child: Text(
+                                  available
+                                      ? 'Buy now • ${shopPrice(product.price * _quantity)}'
+                                      : 'Out of stock',
+                                  textAlign: TextAlign.center)))),
+                ]),
+              )),
     );
   }
 
-  // Show add review dialog
-  void _showAddReviewDialog(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppTheme.surfaceColor,
-        title: const Text(
-          'Add Review',
-          style: TextStyle(color: Colors.white),
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'Rate this product:',
-              style: TextStyle(color: Colors.white70),
-            ),
-            const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(
-                5,
-                (index) => IconButton(
-                  icon: Icon(
-                    index < _userRating ? Icons.star : Icons.star_border,
-                    color: Colors.amber,
-                  ),
-                  onPressed: () {
-                    setState(() {
-                      _userRating = index + 1;
-                    });
-                  },
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _reviewController,
-              decoration: const InputDecoration(
-                hintText: 'Write your review here...',
-                border: OutlineInputBorder(),
-                hintStyle: TextStyle(color: Colors.grey),
-                enabledBorder: OutlineInputBorder(
-                  borderSide: BorderSide(color: Colors.grey),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderSide: BorderSide(color: AppTheme.primaryColor),
-                ),
-              ),
-              style: const TextStyle(color: Colors.white),
-              maxLines: 3,
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text(
-              'Cancel',
-              style: TextStyle(color: Colors.grey),
-            ),
-          ),
-          TextButton(
-            onPressed: () => _submitReview(context),
-            child: const Text(
-              'Submit',
-              style: TextStyle(color: AppTheme.primaryColor),
-            ),
-          ),
-        ],
-      ),
-    );
+  bool _add(ProductModel product, {bool showMessage = true}) {
+    if (!product.isAvailable || product.stockQuantity < _quantity) return false;
+    context.read<CartProvider>().addToCart(
+        product,
+        _quantity,
+        _size ??
+            (product.availableSizes.isEmpty
+                ? product.size
+                : product.availableSizes.first));
+    if (showMessage)
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('${product.title} added to your bag'),
+          action: SnackBarAction(
+              label: 'View bag',
+              onPressed: () => context.push(AppRoutesConst.cart))));
+    return true;
   }
 
-  // Submit review functionality
-  void _submitReview(BuildContext context) {
-    if (_reviewController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please write a review'),
-          backgroundColor: Colors.red,
-        ),
-      );
+  Future<void> _review(BuildContext context) async {
+    final auth = context.read<AuthProvider>();
+    if (auth.currentUser == null) {
+      context.push(AppRoutesConst.login);
       return;
     }
-
-    final authProvider = context.read<AuthProvider>();
+    final user = auth.currentUser!;
     final reviewProvider = context.read<ReviewProvider>();
-
-    if (authProvider.currentUser != null) {
-      final review = ReviewModel(
-        id: '', // Will be set by backend
-        productId: widget.productId,
-        userId: authProvider.currentUser!.uid,
-        userName: authProvider.currentUser!.displayName ?? 'User',
-        rating: _userRating,
-        comment: _reviewController.text.trim(),
-        createdAt: DateTime.now(),
-      );
-
-      reviewProvider.addReview(review).then((success) {
-        if (success) {
-          Navigator.pop(context);
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Review submitted successfully'),
-              backgroundColor: Colors.green,
-            ),
-          );
-          _reviewController.clear();
-          setState(() {
-            _userRating = 5.0;
-          });
-        } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Failed to submit review. Please try again.'),
-              backgroundColor: Colors.red,
-            ),
-          );
-        }
-      });
-    }
+    await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => _ProductReviewDialog(
+            onSubmit: (rating, comment) => reviewProvider.addReview(ReviewModel(
+                  id: '',
+                  productId: widget.productId,
+                  userId: user.uid,
+                  userName: user.displayName ?? 'Customer',
+                  rating: rating,
+                  comment: comment,
+                  createdAt: DateTime.now(),
+                ))));
   }
+}
+
+class _ProductReviewDialog extends StatefulWidget {
+  final Future<bool> Function(double, String) onSubmit;
+  const _ProductReviewDialog({required this.onSubmit});
+  @override
+  State<_ProductReviewDialog> createState() => _ProductReviewDialogState();
+}
+
+class _ProductReviewDialogState extends State<_ProductReviewDialog> {
+  final _controller = TextEditingController();
+  double _rating = 5;
+  bool _busy = false;
+  String? _error;
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+      canPop: !_busy,
+      child: AlertDialog(
+        scrollable: true,
+        icon: const Icon(Icons.rate_review_outlined,
+            color: AppTheme.primaryColor),
+        title: const Text('How was your find?'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('Your experience helps others choose.',
+              style:
+                  TextStyle(color: AppTheme.textSecondaryColor, fontSize: 12)),
+          const SizedBox(height: 16),
+          Wrap(
+              alignment: WrapAlignment.center,
+              children: List.generate(
+                  5,
+                  (index) => IconButton(
+                      tooltip: '${index + 1} stars',
+                      onPressed: _busy
+                          ? null
+                          : () => setState(() => _rating = index + 1.0),
+                      icon: Icon(
+                          index < _rating
+                              ? Icons.star_rounded
+                              : Icons.star_border_rounded,
+                          color: AppTheme.primaryColor)))),
+          const SizedBox(height: 16),
+          TextField(
+              controller: _controller,
+              enabled: !_busy,
+              maxLines: 4,
+              maxLength: 1000,
+              decoration: InputDecoration(
+                  hintText: 'What did you like about it?',
+                  errorText: _error,
+                  errorMaxLines: 3)),
+        ]),
+        actions: [
+          TextButton(
+              onPressed: _busy ? null : () => Navigator.pop(context),
+              child: const Text('Maybe later')),
+          FilledButton(
+              onPressed: _busy
+                  ? null
+                  : () async {
+                      if (_controller.text.trim().isEmpty) {
+                        setState(() => _error = 'Please share a few words.');
+                        return;
+                      }
+                      setState(() {
+                        _busy = true;
+                        _error = null;
+                      });
+                      bool success;
+                      try {
+                        success = await widget.onSubmit(
+                            _rating, _controller.text.trim());
+                      } catch (_) {
+                        success = false;
+                      }
+                      if (!mounted) return;
+                      setState(() => _busy = false);
+                      if (success) {
+                        Navigator.pop(context);
+                      } else {
+                        setState(() => _error =
+                            'Could not submit your review. Please try again.');
+                      }
+                    },
+              child: Text(_busy ? 'Submitting…' : 'Share review')),
+        ],
+      ));
 }

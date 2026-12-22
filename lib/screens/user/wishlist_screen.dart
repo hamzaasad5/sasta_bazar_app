@@ -1,3 +1,5 @@
+import '../../core/widgets/shop_widgets.dart';
+import '../../core/routes/app_navigation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -22,8 +24,9 @@ class _WishlistScreenState extends State<WishlistScreen> {
     super.initState();
     // Load wishlist items and products
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       context.read<WishlistProvider>().loadWishlist();
-      context.read<ProductProvider>().loadProducts();
+      context.read<ProductProvider>().ensureLoaded();
     });
   }
 
@@ -39,13 +42,14 @@ class _WishlistScreenState extends State<WishlistScreen> {
         title: const AppBarLogoWidget(),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () => context.push('/'),
+          onPressed: () =>
+              AppNavigation.back(context, fallback: AppRoutesConst.profile),
         ),
         actions: [
           IconButton(
             icon: const Icon(Icons.search),
             onPressed: () {
-              // TODO: Implement search in wishlist
+              context.push(AppRoutesConst.search);
             },
           ),
         ],
@@ -59,6 +63,13 @@ class _WishlistScreenState extends State<WishlistScreen> {
               ),
             );
           }
+
+          if (productProvider.error != null)
+            return ShopEmptyState(
+                icon: Icons.wifi_off_rounded,
+                title: 'Saved finds could not load',
+                message: productProvider.error!,
+                onAction: () => productProvider.loadProducts());
 
           // Get products that are in the wishlist
           final wishlistProducts = productProvider.products
@@ -95,11 +106,12 @@ class _WishlistScreenState extends State<WishlistScreen> {
                   ),
                   const SizedBox(height: 24),
                   ElevatedButton(
-                    onPressed: () => context.push(AppRoutesConst.products),
+                    onPressed: () => context.go(AppRoutesConst.products),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppTheme.primaryColor,
                       foregroundColor: Colors.black,
-                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 24, vertical: 12),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(8),
                       ),
@@ -170,7 +182,7 @@ class _WishlistScreenState extends State<WishlistScreen> {
             ),
           ),
           const SizedBox(width: 16),
-          
+
           // Product Details
           Expanded(
             child: Column(
@@ -219,18 +231,22 @@ class _WishlistScreenState extends State<WishlistScreen> {
                         ),
                         child: const Text(
                           'Add to Cart',
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                          style: TextStyle(
+                              fontSize: 12, fontWeight: FontWeight.bold),
                         ),
                       ),
                     ),
                     const SizedBox(width: 8),
                     IconButton(
                       onPressed: () async {
-                        await context.read<WishlistProvider>().removeFromWishlist(product.id);
+                        await context
+                            .read<WishlistProvider>()
+                            .removeFromWishlist(product.id);
                         if (mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
-                              content: Text('${product.title} removed from wishlist'),
+                              content: Text(
+                                  '${product.title} removed from wishlist'),
                               backgroundColor: Colors.red,
                             ),
                           );

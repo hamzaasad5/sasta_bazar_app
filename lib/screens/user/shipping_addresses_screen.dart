@@ -1,5 +1,5 @@
+import '../../core/routes/app_navigation.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../../core/routes/app_router.dart';
 import '../../core/theme/app_theme.dart';
@@ -11,7 +11,8 @@ class ShippingAddressesScreen extends StatefulWidget {
   const ShippingAddressesScreen({super.key});
 
   @override
-  State<ShippingAddressesScreen> createState() => _ShippingAddressesScreenState();
+  State<ShippingAddressesScreen> createState() =>
+      _ShippingAddressesScreenState();
 }
 
 class _ShippingAddressesScreenState extends State<ShippingAddressesScreen> {
@@ -21,7 +22,7 @@ class _ShippingAddressesScreenState extends State<ShippingAddressesScreen> {
   final _addressController = TextEditingController();
   final _cityController = TextEditingController();
   final _postalCodeController = TextEditingController();
-  
+
   List<Map<String, dynamic>> _addresses = [];
 
   bool _isAddingAddress = false;
@@ -31,10 +32,13 @@ class _ShippingAddressesScreenState extends State<ShippingAddressesScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final auth = context.read<AuthProvider>();
       if (auth.currentUser != null) {
-        context.read<AddressProvider>().loadUserAddresses(auth.currentUser!.uid);
+        context
+            .read<AddressProvider>()
+            .loadUserAddresses(auth.currentUser!.uid);
       }
     });
   }
+
   @override
   void dispose() {
     _nameController.dispose();
@@ -62,7 +66,8 @@ class _ShippingAddressesScreenState extends State<ShippingAddressesScreen> {
         title: const AppBarLogoWidget(),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () => context.push(AppRoutesConst.profile),
+          onPressed: () =>
+              AppNavigation.back(context, fallback: AppRoutesConst.profile),
         ),
         actions: [
           IconButton(
@@ -114,7 +119,8 @@ class _ShippingAddressesScreenState extends State<ShippingAddressesScreen> {
                 }
                 if (list.isEmpty) {
                   return const Center(
-                    child: Text('No addresses yet', style: TextStyle(color: Colors.grey)),
+                    child: Text('No addresses yet',
+                        style: TextStyle(color: Colors.grey)),
                   );
                 }
                 return ListView.builder(
@@ -140,8 +146,8 @@ class _ShippingAddressesScreenState extends State<ShippingAddressesScreen> {
         color: AppTheme.surfaceColor,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: address['isDefault'] 
-              ? AppTheme.primaryColor 
+          color: address['isDefault']
+              ? AppTheme.primaryColor
               : AppTheme.primaryColor.withOpacity(0.2),
           width: address['isDefault'] ? 2 : 1,
         ),
@@ -171,7 +177,8 @@ class _ShippingAddressesScreenState extends State<ShippingAddressesScreen> {
                   if (address['isDefault']) ...[
                     const SizedBox(width: 8),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 2),
                       decoration: BoxDecoration(
                         color: AppTheme.primaryColor,
                         borderRadius: BorderRadius.circular(4),
@@ -275,7 +282,7 @@ class _ShippingAddressesScreenState extends State<ShippingAddressesScreen> {
               ],
             ),
             const SizedBox(height: 24),
-            
+
             // Name Field
             TextFormField(
               controller: _nameController,
@@ -299,7 +306,7 @@ class _ShippingAddressesScreenState extends State<ShippingAddressesScreen> {
               },
             ),
             const SizedBox(height: 16),
-            
+
             // Phone Field
             TextFormField(
               controller: _phoneController,
@@ -324,7 +331,7 @@ class _ShippingAddressesScreenState extends State<ShippingAddressesScreen> {
               },
             ),
             const SizedBox(height: 16),
-            
+
             // Address Field
             TextFormField(
               controller: _addressController,
@@ -349,7 +356,7 @@ class _ShippingAddressesScreenState extends State<ShippingAddressesScreen> {
               },
             ),
             const SizedBox(height: 16),
-            
+
             // City and Postal Code Row
             Row(
               children: [
@@ -404,7 +411,7 @@ class _ShippingAddressesScreenState extends State<ShippingAddressesScreen> {
               ],
             ),
             const SizedBox(height: 24),
-            
+
             // Save Button
             SizedBox(
               width: double.infinity,
@@ -453,7 +460,7 @@ class _ShippingAddressesScreenState extends State<ShippingAddressesScreen> {
         });
         _clearForm();
       });
-      
+
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Address saved successfully!'),
@@ -469,7 +476,7 @@ class _ShippingAddressesScreenState extends State<ShippingAddressesScreen> {
     _addressController.text = address['address'];
     _cityController.text = address['city'];
     _postalCodeController.text = address['postalCode'];
-    
+
     setState(() {
       _isAddingAddress = true;
     });
@@ -479,6 +486,7 @@ class _ShippingAddressesScreenState extends State<ShippingAddressesScreen> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         backgroundColor: AppTheme.surfaceColor,
         title: const Text(
           'Delete Address',
@@ -542,4 +550,3 @@ class _ShippingAddressesScreenState extends State<ShippingAddressesScreen> {
     _postalCodeController.clear();
   }
 }
-

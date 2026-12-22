@@ -7,7 +7,7 @@ import '../../core/providers/order_provider.dart';
 import '../../core/providers/product_provider.dart';
 import '../../core/providers/auth_provider.dart';
 import '../../core/widgets/admin_drawer.dart';
-import 'settings_management_screen.dart';
+import '../../core/utils/order_analytics.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
   const AdminDashboardScreen({super.key});
@@ -24,8 +24,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     super.initState();
     // Load data when screen initializes
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       context.read<OrderProvider>().loadOrders();
-      context.read<ProductProvider>().loadProducts(adminView: true);
+      context.read<ProductProvider>().ensureLoaded(adminView: true);
     });
   }
 
@@ -34,7 +35,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     return Scaffold(
       key: _scaffoldKey,
       backgroundColor: AppTheme.backgroundColor,
-      drawer:const  AdminDrawer(),
+      drawer: const AdminDrawer(),
       appBar: AppBar(
         leading: IconButton(
           icon: const Icon(Icons.menu, color: Colors.white),
@@ -61,7 +62,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         //   ),
         // ],
       ),
-
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -194,7 +194,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   child: _buildStatCard(
                     'Pending Orders',
                     orderProvider.orders
-                        .where((order) => order.status == 'pending')
+                        .where((order) =>
+                            order.status.trim().toLowerCase() == 'pending')
                         .length
                         .toString(),
                     Icons.pending,
@@ -204,8 +205,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: _buildStatCard(
-                    'Revenue',
-                    '₨${_calculateTotalRevenue(orderProvider.orders)}',
+                    'Product Sales',
+                    '₨${OrderAnalytics.revenue(orderProvider.orders).toStringAsFixed(2)}',
                     Icons.attach_money,
                     Colors.green,
                   ),
@@ -241,11 +242,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 child: Icon(icon, color: color, size: 20),
               ),
               const Spacer(),
-              Icon(
-                Icons.trending_up,
-                color: Colors.green,
-                size: 16,
-              ),
+              Icon(Icons.circle, color: color.withValues(alpha: .7), size: 8),
             ],
           ),
           const SizedBox(height: 12),
@@ -271,90 +268,56 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   Widget _buildSalesAnalytics() {
-    final screenWidth = MediaQuery.of(context).size.width;
-
-    return Container(
-      padding: EdgeInsets.all(screenWidth * 0.05), // responsive padding
-      decoration: BoxDecoration(
-        color: AppTheme.surfaceColor,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Sales Analytics',
-                style: AppTheme.headingStyle.copyWith(
-                  fontSize: screenWidth < 350 ? 16 : 18,
-                ),
-              ),
-              TextButton(
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    return Consumer<OrderProvider>(builder: (context, provider, _) {
+      final now = DateTime.now();
+      final orders = provider.orders;
+      final metrics = [
+        (OrderPeriod.current('Today', now: now), Colors.green),
+        (OrderPeriod.current('This Week', now: now), Colors.blue),
+        (OrderPeriod.current('This Month', now: now), Colors.orange),
+      ];
+      return Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: AppTheme.surfaceColor,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: Colors.white.withValues(alpha: .06)),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            Text('Sales overview',
+                style: AppTheme.headingStyle
+                    .copyWith(fontSize: screenWidth < 350 ? 16 : 18)),
+            TextButton(
                 onPressed: () => context.push(AppRoutesConst.adminAnalytics),
-                child: Text(
-                  'View Details',
-                  style: TextStyle(
-                    color: AppTheme.primaryColor,
-                    fontSize: screenWidth < 350 ? 12 : 14,
+                child: const Text('View details')),
+          ]),
+          const SizedBox(height: 12),
+          LayoutBuilder(builder: (context, constraints) {
+            final width = (constraints.maxWidth - 24) / 3;
+            return Wrap(spacing: 12, runSpacing: 12, children: [
+              for (final metric in metrics)
+                SizedBox(
+                  width:
+                      constraints.maxWidth < 360 ? constraints.maxWidth : width,
+                  child: _buildAnalyticsItem(
+                    metric.$1.label,
+                    '₨${OrderAnalytics.revenue(orders, period: metric.$1).toStringAsFixed(0)}',
+                    '${OrderAnalytics.inPeriod(orders, metric.$1).length} orders',
+                    metric.$2,
+                    screenWidth,
                   ),
                 ),
-              ),
-            ],
-          ),
-          SizedBox(height: screenWidth * 0.04),
-          // Responsive row of analytics items
-          LayoutBuilder(
-            builder: (context, constraints) {
-              // if screen is narrow, stack items vertically
-              bool isNarrow = constraints.maxWidth < 400;
-
-              return Wrap(
-                spacing: 16,
-                runSpacing: 16,
-                children: [
-                  SizedBox(
-                    width: isNarrow ? constraints.maxWidth : (constraints.maxWidth - 32) / 3,
-                    child: _buildAnalyticsItem(
-                      'Today',
-                      '₨${_calculateDailyRevenue()}',
-                      '+12%',
-                      Colors.green,
-                      screenWidth,
-                    ),
-                  ),
-                  SizedBox(
-                    width: isNarrow ? constraints.maxWidth : (constraints.maxWidth - 32) / 3,
-                    child: _buildAnalyticsItem(
-                      'This Week',
-                      '₨${_calculateWeeklyRevenue()}',
-                      '+8%',
-                      Colors.blue,
-                      screenWidth,
-                    ),
-                  ),
-                  SizedBox(
-                    width: isNarrow ? constraints.maxWidth : (constraints.maxWidth - 32) / 3,
-                    child: _buildAnalyticsItem(
-                      'This Month',
-                      '₨${_calculateMonthlyRevenue()}',
-                      '+15%',
-                      Colors.orange,
-                      screenWidth,
-                    ),
-                  ),
-                ],
-              );
-            },
-          ),
-        ],
-      ),
-    );
+            ]);
+          }),
+        ]),
+      );
+    });
   }
 
-  Widget _buildAnalyticsItem(
-      String period, String amount, String growth, Color color, double screenWidth) {
+  Widget _buildAnalyticsItem(String period, String amount, String growth,
+      Color color, double screenWidth) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -386,7 +349,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       ],
     );
   }
-
 
   Widget _buildRecentOrders() {
     return Consumer<OrderProvider>(
@@ -632,45 +594,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   //   );
   // }
 
-  Widget _buildActionCard(
-      String title, IconData icon, Color color, VoidCallback onTap) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: AppTheme.surfaceColor,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: color.withValues(alpha: 0.3)),
-        ),
-        child: Column(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.2),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Icon(icon, color: color, size: 24),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              title,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-              ),
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   // Widget _buildProfileSection() {
   //   return Consumer<AuthProvider>(
   //     builder: (context, authProvider, child) {
@@ -788,31 +711,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   //     builder: (context) => const ProfileEditDialog(),
   //   );
   // }
-
-  String _calculateTotalRevenue(List orders) {
-    double total = 0;
-    for (var order in orders) {
-      if (order.status == 'completed') {
-        total += order.totalAmount;
-      }
-    }
-    return total.toStringAsFixed(2);
-  }
-
-  String _calculateDailyRevenue() {
-    // Placeholder calculation
-    return '1,234.56';
-  }
-
-  String _calculateWeeklyRevenue() {
-    // Placeholder calculation
-    return '8,567.89';
-  }
-
-  String _calculateMonthlyRevenue() {
-    // Placeholder calculation
-    return '32,456.78';
-  }
 
   Color _getStatusColor(String status) {
     switch (status.toLowerCase()) {

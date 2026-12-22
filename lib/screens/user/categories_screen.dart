@@ -1,12 +1,29 @@
+import '../../core/routes/app_navigation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../../core/providers/category_provider.dart';
+import '../../core/providers/product_provider.dart';
 import '../../core/routes/app_router.dart';
 import '../../core/theme/app_theme.dart';
 
-class CategoriesScreen extends StatelessWidget {
+class CategoriesScreen extends StatefulWidget {
   const CategoriesScreen({super.key});
+
+  @override
+  State<CategoriesScreen> createState() => _CategoriesScreenState();
+}
+
+class _CategoriesScreenState extends State<CategoriesScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context.read<CategoryProvider>().ensureLoaded();
+      context.read<ProductProvider>().ensureLoaded();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -19,11 +36,14 @@ class CategoriesScreen extends StatelessWidget {
         title: const Text('Categories'),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () => context.push(AppRoutesConst.home),
+          onPressed: () =>
+              AppNavigation.back(context, fallback: AppRoutesConst.home),
         ),
       ),
-      body: Consumer<CategoryProvider>(
-        builder: (context, categoryProvider, child) {
+      body: Consumer2<CategoryProvider, ProductProvider>(
+        builder: (context, categoryProvider, products, child) {
+          final categories = categoryProvider.categoriesFor(
+              products.products.map((product) => product.category));
           return SingleChildScrollView(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -38,22 +58,27 @@ class CategoriesScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 20),
                 if (categoryProvider.isLoading)
-                  const Center(child: CircularProgressIndicator(color: AppTheme.primaryColor))
-                else if (categoryProvider.categories.isEmpty)
-                  const Center(child: Text('No categories yet', style: TextStyle(color: Colors.grey)))
+                  const Center(
+                      child: CircularProgressIndicator(
+                          color: AppTheme.primaryColor))
+                else if (categories.isEmpty)
+                  const Center(
+                      child: Text('No categories yet',
+                          style: TextStyle(color: Colors.grey)))
                 else
                   GridView.builder(
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: 2,
                       crossAxisSpacing: 16,
                       mainAxisSpacing: 16,
                       childAspectRatio: 1.2,
                     ),
-                    itemCount: categoryProvider.categories.length,
+                    itemCount: categories.length,
                     itemBuilder: (context, index) {
-                      final title = categoryProvider.categories[index];
+                      final title = categories[index];
                       return _buildCategoryCard(
                         context,
                         title,
@@ -81,7 +106,9 @@ class CategoriesScreen extends StatelessWidget {
     return GestureDetector(
       onTap: () {
         // Navigate to products filtered by category
-        context.push('/products?category=${title.toLowerCase()}');
+        context.go(Uri(
+            path: AppRoutesConst.products,
+            queryParameters: {'category': title}).toString());
       },
       child: Container(
         decoration: BoxDecoration(

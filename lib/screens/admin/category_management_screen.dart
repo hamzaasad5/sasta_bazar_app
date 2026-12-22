@@ -1,6 +1,6 @@
+import '../../core/routes/app_navigation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:go_router/go_router.dart';
 import '../../core/routes/app_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/providers/category_provider.dart';
@@ -9,7 +9,8 @@ class CategoryManagementScreen extends StatefulWidget {
   const CategoryManagementScreen({super.key});
 
   @override
-  State<CategoryManagementScreen> createState() => _CategoryManagementScreenState();
+  State<CategoryManagementScreen> createState() =>
+      _CategoryManagementScreenState();
 }
 
 class _CategoryManagementScreenState extends State<CategoryManagementScreen> {
@@ -21,7 +22,8 @@ class _CategoryManagementScreenState extends State<CategoryManagementScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<CategoryProvider>().loadCategories();
+      if (!mounted) return;
+      context.read<CategoryProvider>().ensureLoaded();
     });
   }
 
@@ -39,10 +41,12 @@ class _CategoryManagementScreenState extends State<CategoryManagementScreen> {
       appBar: AppBar(
         backgroundColor: AppTheme.backgroundColor,
         elevation: 0,
-        title: const Text('Manage Categories', style: TextStyle(color: Colors.white)),
+        title: const Text('Manage Categories',
+            style: TextStyle(color: Colors.white)),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => context.push(AppRoutesConst.adminDashboard),
+          onPressed: () => AppNavigation.back(context,
+              fallback: AppRoutesConst.adminDashboard),
         ),
       ),
       body: Consumer<CategoryProvider>(
@@ -65,7 +69,8 @@ class _CategoryManagementScreenState extends State<CategoryManagementScreen> {
                             borderSide: BorderSide(color: Colors.grey),
                           ),
                           focusedBorder: OutlineInputBorder(
-                            borderSide: BorderSide(color: AppTheme.primaryColor),
+                            borderSide:
+                                BorderSide(color: AppTheme.primaryColor),
                           ),
                         ),
                       ),
@@ -77,7 +82,9 @@ class _CategoryManagementScreenState extends State<CategoryManagementScreen> {
                           : () async {
                               final name = _controller.text.trim();
                               if (name.isEmpty) return;
-                              await context.read<CategoryProvider>().addCategory(name);
+                              await context
+                                  .read<CategoryProvider>()
+                                  .addCategory(name);
                               _controller.clear();
                             },
                       style: ElevatedButton.styleFrom(
@@ -88,7 +95,8 @@ class _CategoryManagementScreenState extends State<CategoryManagementScreen> {
                           ? const SizedBox(
                               width: 18,
                               height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black),
+                              child: CircularProgressIndicator(
+                                  strokeWidth: 2, color: Colors.black),
                             )
                           : const Text('Add'),
                     ),
@@ -117,10 +125,13 @@ class _CategoryManagementScreenState extends State<CategoryManagementScreen> {
                 const SizedBox(height: 24),
                 Expanded(
                   child: provider.isLoading
-                      ? const Center(child: CircularProgressIndicator(color: AppTheme.primaryColor))
+                      ? const Center(
+                          child: CircularProgressIndicator(
+                              color: AppTheme.primaryColor))
                       : ListView.separated(
                           itemCount: provider.categories.length,
-                          separatorBuilder: (_, __) => const Divider(color: Colors.grey),
+                          separatorBuilder: (_, __) =>
+                              const Divider(color: Colors.grey),
                           itemBuilder: (context, index) {
                             final cat = provider.categories[index];
                             final isDefault = provider.isDefaultCategory(cat);
@@ -128,32 +139,41 @@ class _CategoryManagementScreenState extends State<CategoryManagementScreen> {
                               title: _editingCategory == cat
                                   ? TextField(
                                       controller: _editController,
-                                      style: const TextStyle(color: Colors.white),
+                                      style:
+                                          const TextStyle(color: Colors.white),
                                       decoration: const InputDecoration(
                                         hintText: 'Category name',
-                                        hintStyle: TextStyle(color: Colors.grey),
+                                        hintStyle:
+                                            TextStyle(color: Colors.grey),
                                         border: OutlineInputBorder(),
                                         enabledBorder: OutlineInputBorder(
-                                          borderSide: BorderSide(color: Colors.grey),
+                                          borderSide:
+                                              BorderSide(color: Colors.grey),
                                         ),
                                         focusedBorder: OutlineInputBorder(
-                                          borderSide: BorderSide(color: AppTheme.primaryColor),
+                                          borderSide: BorderSide(
+                                              color: AppTheme.primaryColor),
                                         ),
-                                        contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                        contentPadding: EdgeInsets.symmetric(
+                                            horizontal: 8, vertical: 4),
                                       ),
                                       autofocus: true,
                                     )
-                                  : Text(cat, style: const TextStyle(color: Colors.white)),
+                                  : Text(cat,
+                                      style:
+                                          const TextStyle(color: Colors.white)),
                               trailing: _editingCategory == cat
                                   ? Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
                                         IconButton(
-                                          icon: const Icon(Icons.check, color: Colors.green),
+                                          icon: const Icon(Icons.check,
+                                              color: Colors.green),
                                           onPressed: () => _saveEdit(cat),
                                         ),
                                         IconButton(
-                                          icon: const Icon(Icons.close, color: Colors.red),
+                                          icon: const Icon(Icons.close,
+                                              color: Colors.red),
                                           onPressed: () => _cancelEdit(),
                                         ),
                                       ],
@@ -162,12 +182,15 @@ class _CategoryManagementScreenState extends State<CategoryManagementScreen> {
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
                                         IconButton(
-                                          icon: const Icon(Icons.edit, color: AppTheme.primaryColor),
+                                          icon: const Icon(Icons.edit,
+                                              color: AppTheme.primaryColor),
                                           onPressed: () => _startEdit(cat),
                                         ),
                                         IconButton(
-                                          icon: const Icon(Icons.delete, color: Colors.red),
-                                          onPressed: () => _showDeleteDialog(cat, isDefault),
+                                          icon: const Icon(Icons.delete,
+                                              color: Colors.red),
+                                          onPressed: () =>
+                                              _showDeleteDialog(cat, isDefault),
                                         ),
                                       ],
                                     ),
@@ -215,7 +238,9 @@ class _CategoryManagementScreenState extends State<CategoryManagementScreen> {
     }
 
     try {
-      await context.read<CategoryProvider>().updateCategory(oldCategory, newName);
+      await context
+          .read<CategoryProvider>()
+          .updateCategory(oldCategory, newName);
       _cancelEdit();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -237,13 +262,14 @@ class _CategoryManagementScreenState extends State<CategoryManagementScreen> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         backgroundColor: AppTheme.surfaceColor,
         title: Text(
           'Delete Category',
           style: const TextStyle(color: Colors.white),
         ),
         content: Text(
-          isDefault 
+          isDefault
               ? 'Are you sure you want to delete the default category "$category"? This will remove it from the system.'
               : 'Are you sure you want to delete "$category"? This action cannot be undone.',
           style: const TextStyle(color: Colors.white),
@@ -294,6 +320,7 @@ class _CategoryManagementScreenState extends State<CategoryManagementScreen> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         backgroundColor: AppTheme.surfaceColor,
         title: const Text(
           'Clear All Categories',
@@ -346,5 +373,3 @@ class _CategoryManagementScreenState extends State<CategoryManagementScreen> {
     }
   }
 }
-
-

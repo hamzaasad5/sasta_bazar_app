@@ -23,7 +23,8 @@ class CartIconButton extends StatelessWidget {
           children: [
             IconButton(
               padding: padding ?? const EdgeInsets.all(8),
-              icon: const Icon(Icons.shopping_cart),
+              tooltip: 'Shopping bag',
+              icon: const Icon(Icons.shopping_bag_outlined),
               onPressed: onPressed,
             ),
             if (count > 0)

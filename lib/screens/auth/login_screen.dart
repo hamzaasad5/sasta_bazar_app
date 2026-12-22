@@ -166,9 +166,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                 );
                                 if (error == null && mounted) {
                                   if (authProvider.isAdmin) {
-                                    context.push(AppRoutesConst.adminDashboard);
+                                    context.go(AppRoutesConst.adminDashboard);
                                   } else {
-                                    context.push(AppRoutesConst.home);
+                                    context.go(AppRoutesConst.home);
                                   }
                                 } else if (error != null && mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(

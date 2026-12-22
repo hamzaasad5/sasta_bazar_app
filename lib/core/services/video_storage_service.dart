@@ -1,9 +1,13 @@
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:image_picker/image_picker.dart';
-import 'dart:convert';
+import 'package:flutter/foundation.dart';
+import 'package:firebase_storage/firebase_storage.dart';
+import 'dart:io';
+import 'firebase_service.dart';
 
 class VideoStorageService {
   static const String _hiveBoxName = 'reel_videos';
+  static const int maximumUploadSizeBytes = 50 * 1024 * 1024;
   static Box<String>? _hiveBox;
 
   // Initialize Hive box
@@ -17,37 +21,53 @@ class VideoStorageService {
     }
   }
 
-  // Convert video to base64 and store in Hive
-  static Future<String> processAndStoreVideo(XFile videoFile) async {
+  // Upload videos to shared storage so every customer can play the reel.
+  static Future<String> processAndStoreVideo(
+    XFile videoFile, {
+    ValueChanged<double>? onProgress,
+  }) async {
     try {
-      print('Processing video: ${videoFile.name}');
-
-      // Check file size (limit to 50MB for base64 - videos are larger than images)
-      final fileSize = await videoFile.length();
-      if (fileSize > 50 * 1024 * 1024) {
-        throw Exception(
-            'Video file too large. Please select a file smaller than 50MB.');
+      final user = FirebaseService.auth.currentUser;
+      if (user == null) {
+        throw StateError('Sign in as an admin before uploading a reel.');
       }
 
-      // Read video bytes
-      final videoBytes = await videoFile.readAsBytes();
-      print('Video bytes loaded: ${videoBytes.length} bytes');
+      final fileSize = await videoFile.length();
+      if (fileSize == 0) throw Exception('The selected video is empty.');
+      if (fileSize > maximumUploadSizeBytes) {
+        throw Exception(
+            'Video file too large. Please select a video smaller than 50MB.');
+      }
 
-      // Convert to base64
-      final base64String = base64Encode(videoBytes);
-      final dataUrl = 'data:video/mp4;base64,$base64String';
-
-      // Generate unique key for storage
-      final videoKey =
-          '${DateTime.now().millisecondsSinceEpoch}_${videoFile.name.replaceAll(' ', '_')}';
-
-      // Store in Hive
-      await _storeVideoInHive(videoKey, dataUrl);
-
-      print('Video processed and stored successfully with key: $videoKey');
-      return videoKey; // Return the key instead of the full data URL
+      final extension = videoFile.name.split('.').last.toLowerCase();
+      final contentType = switch (extension) {
+        'mov' => 'video/quicktime',
+        'webm' => 'video/webm',
+        'm4v' => 'video/x-m4v',
+        _ => 'video/mp4',
+      };
+      final safeName =
+          videoFile.name.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+      final path =
+          'reels/${user.uid}/${DateTime.now().microsecondsSinceEpoch}_$safeName';
+      final task = FirebaseService.storage.ref(path).putFile(
+            File(videoFile.path),
+            SettableMetadata(contentType: contentType),
+          );
+      final subscription = task.snapshotEvents.listen((snapshot) {
+        if (snapshot.totalBytes > 0) {
+          onProgress?.call(snapshot.bytesTransferred / snapshot.totalBytes);
+        }
+      });
+      try {
+        final snapshot = await task;
+        onProgress?.call(1);
+        return await snapshot.ref.getDownloadURL();
+      } finally {
+        await subscription.cancel();
+      }
     } catch (e) {
-      print('Error processing video: $e');
+      debugPrint('Video upload failed: $e');
       rethrow;
     }
   }
@@ -67,6 +87,11 @@ class VideoStorageService {
   // Get video with fallback mechanism
   static Future<String> getVideoWithFallback(String videoData) async {
     try {
+      // Shared URLs must be passed through before checking local legacy storage.
+      if (videoData.startsWith('https://') || videoData.startsWith('http://')) {
+        return videoData;
+      }
+
       // If it's already a data URL, return it directly
       if (videoData.startsWith('data:video/')) {
         print('Video is already a data URL');
@@ -79,14 +104,6 @@ class VideoStorageService {
         if (storedVideo != null) {
           print('Retrieved video from Hive with key: $videoData');
           return storedVideo;
-        }
-      }
-
-      // If it's a URL, try to validate it
-      if (videoData.startsWith('http')) {
-        if (await _isUrlAccessible(videoData)) {
-          print('Video URL is accessible: $videoData');
-          return videoData;
         }
       }
 
@@ -177,7 +194,12 @@ class VideoStorageService {
       for (final key in _hiveBox!.keys) {
         // This is a simplified cleanup - in practice you might want to store metadata
         // about when videos were stored to make better cleanup decisions
-        keysToRemove.add(key.toString());
+        final timestamp = int.tryParse(key.toString().split('_').first);
+        if (timestamp != null &&
+            DateTime.fromMillisecondsSinceEpoch(timestamp).isBefore(
+                DateTime.now().subtract(Duration(days: maxAgeInDays)))) {
+          keysToRemove.add(key.toString());
+        }
       }
 
       for (final key in keysToRemove) {

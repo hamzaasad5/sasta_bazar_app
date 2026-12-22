@@ -1,3 +1,4 @@
+import '../../core/routes/app_navigation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
@@ -6,6 +7,7 @@ import '../../core/routes/app_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/reel_video_widget.dart';
 import '../../core/widgets/app_bottom_nav.dart';
+import '../../core/widgets/shop_widgets.dart';
 
 class ReelsScreen extends StatelessWidget {
   const ReelsScreen({super.key});
@@ -21,7 +23,8 @@ class ReelsScreen extends StatelessWidget {
         title: const Text('Latest Reels'),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () => context.push(AppRoutesConst.home),
+          onPressed: () =>
+              AppNavigation.back(context, fallback: AppRoutesConst.home),
         ),
         actions: [
           IconButton(
@@ -37,6 +40,15 @@ class ReelsScreen extends StatelessWidget {
           if (reelProvider.isLoading) {
             return const Center(
               child: CircularProgressIndicator(color: Colors.amber),
+            );
+          }
+
+          if (reelProvider.error != null) {
+            return ShopEmptyState(
+              icon: Icons.wifi_off_rounded,
+              title: 'Videos could not load',
+              message: reelProvider.error!,
+              onAction: reelProvider.loadReels,
             );
           }
 
@@ -69,7 +81,7 @@ class ReelsScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 24),
                   ElevatedButton.icon(
-                    onPressed: () => context.push(AppRoutesConst.home),
+                    onPressed: () => context.go(AppRoutesConst.home),
                     icon: const Icon(Icons.home),
                     label: const Text('Go Home'),
                     style: ElevatedButton.styleFrom(
@@ -104,15 +116,7 @@ class ReelsScreen extends StatelessWidget {
 
   Widget _buildReelCard(BuildContext context, dynamic reel) {
     return GestureDetector(
-      onTap: () {
-        // TODO: Navigate to full screen reel player
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Playing: ${reel.title ?? 'Reel'}'),
-            backgroundColor: AppTheme.primaryColor,
-          ),
-        );
-      },
+      onTap: () => context.push(AppRoutesConst.reelsSection),
       child: Container(
         height: 280,
         decoration: BoxDecoration(
@@ -129,7 +133,8 @@ class ReelsScreen extends StatelessWidget {
             // Video Thumbnail/Player (consistent framing)
             Expanded(
               child: ClipRRect(
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                borderRadius:
+                    const BorderRadius.vertical(top: Radius.circular(16)),
                 child: AspectRatio(
                   aspectRatio: 16 / 9,
                   child: ReelVideoWidget(
@@ -138,7 +143,8 @@ class ReelsScreen extends StatelessWidget {
                     width: double.infinity,
                     height: double.infinity,
                     fit: BoxFit.cover,
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                    borderRadius:
+                        const BorderRadius.vertical(top: Radius.circular(16)),
                     autoPlay: false,
                     showControls: true,
                   ),

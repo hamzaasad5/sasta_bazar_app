@@ -62,24 +62,10 @@
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 
-	<!-- 🧠 Privacy Permissions (Required by Apple) -->
-	<key>NSCameraUsageDescription</key>
-	<string>Camera access is needed to record and upload videos.</string>
-
+	<!-- The app selects existing media from the photo library. -->
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Photo library access is required to select videos and images.</string>
-
-	<key>NSMicrophoneUsageDescription</key>
-	<string>Microphone access is needed to record videos with sound.</string>
-
-	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>We need access to save videos and images to your photo library.</string>
-
-	<!-- 🧱 Firebase / Network Permissions -->
-	<key>NSAppTransportSecurity</key>
-	<dict>
-		<key>NSAllowsArbitraryLoads</key>
-		<true/>
-	</dict>
+	<key>FIREBASE_ANALYTICS_COLLECTION_ENABLED</key>
+	<false/>
 </dict>
 </plist>

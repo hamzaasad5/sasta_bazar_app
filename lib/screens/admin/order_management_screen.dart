@@ -1,6 +1,6 @@
+import '../../core/routes/app_navigation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:go_router/go_router.dart';
 import '../../core/routes/app_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/providers/order_provider.dart';
@@ -24,13 +24,23 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
     'delivered',
     'cancelled'
   ];
+  final Set<String> _updatingOrderActions = {};
+  OrderProvider? _orderProvider;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<OrderProvider>().loadOrders();
+      if (!mounted) return;
+      _orderProvider = context.read<OrderProvider>();
+      _orderProvider!.listenOrders();
     });
+  }
+
+  @override
+  void dispose() {
+    _orderProvider?.stopListeningOrders();
+    super.dispose();
   }
 
   @override
@@ -46,7 +56,8 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
         ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => context.push(AppRoutesConst.adminDashboard),
+          onPressed: () => AppNavigation.back(context,
+              fallback: AppRoutesConst.adminDashboard),
         ),
       ),
       body: Column(
@@ -113,7 +124,9 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
                 final filteredOrders = _selectedStatus == 'All'
                     ? orderProvider.orders
                     : orderProvider.orders
-                        .where((order) => order.status == _selectedStatus)
+                        .where((order) =>
+                            _statusKey(order.status) ==
+                            _statusKey(_selectedStatus))
                         .toList();
 
                 if (filteredOrders.isEmpty) {
@@ -134,7 +147,7 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
                         ),
                         SizedBox(height: 8),
                         Padding(
-                          padding: EdgeInsets.only(left: 16, right:16),
+                          padding: EdgeInsets.only(left: 16, right: 16),
                           child: Text(
                             'Orders will appear here when customers place them',
                             style: TextStyle(color: Colors.grey, fontSize: 14),
@@ -146,13 +159,12 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
                   );
                 }
 
-
                 return ListView.builder(
                   padding: const EdgeInsets.all(16),
                   itemCount: filteredOrders.length,
                   itemBuilder: (context, index) {
                     final order = filteredOrders[index];
-                    return _buildOrderCard(order, index);
+                    return _buildOrderCard(order);
                   },
                 );
               },
@@ -163,12 +175,21 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
     );
   }
 
-  Widget _buildOrderCard(OrderModel order, int index) {
+  Widget _buildOrderCard(OrderModel order) {
+    final statusColor = _getStatusColor(order.status);
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
         color: AppTheme.surfaceColor,
         borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.white.withValues(alpha: .07)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: .16),
+            blurRadius: 18,
+            offset: const Offset(0, 7),
+          ),
+        ],
       ),
       child: Column(
         children: [
@@ -187,7 +208,7 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Order #${index + 1}',
+                        'Order #${order.id.length > 6 ? order.id.substring(order.id.length - 6).toUpperCase() : order.id.toUpperCase()}',
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 16,
@@ -218,14 +239,15 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
-                        color: _getStatusColor(order.status)
-                            .withValues(alpha: 0.2),
-                        borderRadius: BorderRadius.circular(4),
+                        color: statusColor.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                            color: statusColor.withValues(alpha: .35)),
                       ),
                       child: Text(
-                        order.status.toUpperCase(),
+                        _statusTitle(order.status),
                         style: TextStyle(
-                          color: _getStatusColor(order.status),
+                        color: statusColor,
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
                         ),
@@ -349,76 +371,171 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
   }
 
   Widget _buildStatusUpdateSection(OrderModel order) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'Update Order Status:',
-          style: TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.bold,
+    final currentStatus = order.status.trim().toLowerCase();
+    if (currentStatus == 'delivered' || currentStatus == 'completed') {
+      return _terminalStatusMessage(
+        'Order delivered',
+        Icons.check_circle_rounded,
+        _getStatusColor('delivered'),
+      );
+    }
+    if (currentStatus == 'cancelled' || currentStatus == 'canceled') {
+      return _terminalStatusMessage(
+        'Order cancelled',
+        Icons.cancel_rounded,
+        _getStatusColor('cancelled'),
+      );
+    }
+
+    const availableStatuses = [
+      'pending',
+      'processing',
+      'shipped',
+      'delivered',
+      'cancelled',
+    ];
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppTheme.backgroundColor,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppTheme.primaryColor.withValues(alpha: .16)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Update order status',
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 11),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final buttonWidth = (constraints.maxWidth - 8) / 2;
+              return Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final status in availableStatuses)
+                    SizedBox(
+                      width: buttonWidth,
+                      child: _buildStatusButton(order, status),
+                    ),
+                ],
+              );
+            },
           ),
-        ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          children: [
-            _buildStatusButton(order, 'pending', 'Pending'),
-            _buildStatusButton(order, 'processing', 'Processing'),
-            _buildStatusButton(order, 'shipped', 'Shipped'),
-            _buildStatusButton(order, 'delivered', 'Delivered'),
-            _buildStatusButton(order, 'cancelled', 'Cancelled'),
-          ],
-        ),
-      ],
+        ],
+      ),
     );
   }
 
-  Widget _buildStatusButton(OrderModel order, String status, String label) {
-    final isCurrentStatus = order.status == status;
-    return ElevatedButton(
-      onPressed:
-          isCurrentStatus ? null : () => _updateOrderStatus(order, status),
-      style: ElevatedButton.styleFrom(
-        backgroundColor: isCurrentStatus
-            ? _getStatusColor(status)
-            : _getStatusColor(status).withValues(alpha: 0.2),
-        foregroundColor:
-            isCurrentStatus ? Colors.white : _getStatusColor(status),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(6),
+  Widget _terminalStatusMessage(String label, IconData icon, Color color) =>
+      Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: .12),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: color.withValues(alpha: .35)),
         ),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: isCurrentStatus ? FontWeight.bold : FontWeight.normal,
+        child: Row(children: [
+          Icon(icon, color: color, size: 20),
+          const SizedBox(width: 9),
+          Text(label,
+              style: TextStyle(
+                  color: color, fontWeight: FontWeight.w700, fontSize: 14)),
+        ]),
+      );
+
+  Widget _buildStatusButton(OrderModel order, String status) {
+    final currentStatus = order.status.trim().toLowerCase();
+    final isCurrentStatus = currentStatus == status ||
+        (status == 'processing' && currentStatus == 'processed');
+    final actionKey = '${order.id}:$status';
+    final isUpdating = _updatingOrderActions.contains(actionKey);
+    final isOrderUpdating = _updatingOrderActions
+        .any((key) => key.startsWith('${order.id}:'));
+    final label = status == 'cancelled'
+        ? 'Cancel order'
+        : _statusTitle(status);
+    final icon = switch (status) {
+      'pending' => Icons.schedule_rounded,
+      'processing' => Icons.inventory_2_outlined,
+      'shipped' => Icons.local_shipping_outlined,
+      'delivered' => Icons.check_circle_outline_rounded,
+      _ => Icons.cancel_outlined,
+    };
+    return SizedBox(
+      width: double.infinity,
+      height: 44,
+      child: ElevatedButton(
+        onPressed: isCurrentStatus || isOrderUpdating
+            ? null
+            : () => _updateOrderStatus(order, status),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: AppTheme.primaryColor,
+          foregroundColor: Colors.black,
+          disabledBackgroundColor: AppTheme.primaryColor,
+          disabledForegroundColor: Colors.black,
+          elevation: isCurrentStatus ? 0 : 1,
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(11),
+          ),
+        ),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 18,
+              height: 18,
+              child: Center(
+                child: isUpdating
+                    ? const SizedBox(
+                        width: 15,
+                        height: 15,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.black),
+                      )
+                    : Icon(isCurrentStatus ? Icons.check_rounded : icon,
+                        size: 17),
+              ),
+            ),
+            const SizedBox(width: 4),
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                    fontSize: 12, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 
   Future<void> _updateOrderStatus(OrderModel order, String newStatus) async {
-    final success = await context
-        .read<OrderProvider>()
-        .updateOrderStatus(order.id, newStatus);
-
-    if (success) {
+    final actionKey = '${order.id}:$newStatus';
+    setState(() => _updatingOrderActions.add(actionKey));
+    try {
+      final success = await context
+          .read<OrderProvider>()
+          .updateOrderStatus(order.id, newStatus);
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Order status updated to ${newStatus.toUpperCase()}'),
-          backgroundColor: Colors.green,
+          content: Text(success
+              ? 'Order updated to ${_statusTitle(newStatus)}'
+              : 'Could not update the order. Please try again.'),
+          backgroundColor: success ? Colors.green : Colors.red,
         ),
       );
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Failed to update order status'),
-          backgroundColor: Colors.red,
-        ),
-      );
+    } finally {
+      if (mounted) setState(() => _updatingOrderActions.remove(actionKey));
     }
   }
 
@@ -426,17 +543,39 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
     return '${date.day}/${date.month}/${date.year} at ${date.hour}:${date.minute.toString().padLeft(2, '0')}';
   }
 
+  String _statusTitle(String status) => switch (status.trim().toLowerCase()) {
+        'processed' => 'Processing',
+        'completed' => 'Delivered',
+        'canceled' => 'Cancelled',
+        'pending' => 'Pending',
+        'processing' => 'Processing',
+        'shipped' => 'Shipped',
+        'delivered' => 'Delivered',
+        'cancelled' => 'Cancelled',
+        _ => status,
+      };
+
+  String _statusKey(String status) => switch (status.trim().toLowerCase()) {
+        'processed' => 'processing',
+        'completed' => 'delivered',
+        'canceled' => 'cancelled',
+        _ => status.trim().toLowerCase(),
+      };
+
   Color _getStatusColor(String status) {
     switch (status.toLowerCase()) {
       case 'pending':
         return Colors.orange;
       case 'processing':
+      case 'processed':
         return Colors.blue;
       case 'shipped':
         return Colors.purple;
       case 'delivered':
+      case 'completed':
         return Colors.green;
       case 'cancelled':
+      case 'canceled':
         return Colors.red;
       default:
         return Colors.grey;

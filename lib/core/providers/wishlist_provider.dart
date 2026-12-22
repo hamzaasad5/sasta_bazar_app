@@ -43,6 +43,7 @@ class WishlistProvider extends ChangeNotifier {
   Future<void> loadWishlist() async {
     _isLoading = true;
     notifyListeners();
+    _wishlistItems.clear();
 
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -53,7 +54,7 @@ class WishlistProvider extends ChangeNotifier {
         _wishlistItems = decoded.cast<String>();
       }
     } catch (e) {
-      print('Error loading wishlist: $e');
+      debugPrint('Error loading wishlist: $e');
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -67,7 +68,7 @@ class WishlistProvider extends ChangeNotifier {
       final wishlistJson = json.encode(_wishlistItems);
       await prefs.setString('wishlist', wishlistJson);
     } catch (e) {
-      print('Error saving wishlist: $e');
+      debugPrint('Error saving wishlist: $e');
     }
   }
 

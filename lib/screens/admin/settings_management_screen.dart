@@ -1,3 +1,5 @@
+import '../../core/routes/app_router.dart';
+import '../../core/routes/app_navigation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_theme.dart';
@@ -7,7 +9,8 @@ class SettingsManagementScreen extends StatefulWidget {
   const SettingsManagementScreen({super.key});
 
   @override
-  State<SettingsManagementScreen> createState() => _SettingsManagementScreenState();
+  State<SettingsManagementScreen> createState() =>
+      _SettingsManagementScreenState();
 }
 
 class _SettingsManagementScreenState extends State<SettingsManagementScreen> {
@@ -37,7 +40,8 @@ class _SettingsManagementScreenState extends State<SettingsManagementScreen> {
     final settingsProvider = context.read<SettingsProvider>();
     if (settingsProvider.settings != null) {
       _shippingFeeController.text = settingsProvider.shippingFee.toString();
-      _taxRateController.text = (settingsProvider.taxRate * 100).toString(); // Convert to percentage
+      _taxRateController.text =
+          (settingsProvider.taxRate * 100).toString(); // Convert to percentage
       _currencyController.text = settingsProvider.currency;
     }
   }
@@ -51,14 +55,15 @@ class _SettingsManagementScreenState extends State<SettingsManagementScreen> {
 
     try {
       final shippingFee = double.parse(_shippingFeeController.text);
-      final taxRate = double.parse(_taxRateController.text) / 100; // Convert from percentage
+      final taxRate = double.parse(_taxRateController.text) /
+          100; // Convert from percentage
       final currency = _currencyController.text.trim();
 
       final success = await context.read<SettingsProvider>().updateSettings(
-        shippingFee: shippingFee,
-        taxRate: taxRate,
-        currency: currency,
-      );
+            shippingFee: shippingFee,
+            taxRate: taxRate,
+            currency: currency,
+          );
 
       if (success) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -102,7 +107,8 @@ class _SettingsManagementScreenState extends State<SettingsManagementScreen> {
         ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => AppNavigation.back(context,
+              fallback: AppRoutesConst.adminDashboard),
         ),
       ),
       body: Consumer<SettingsProvider>(
@@ -313,7 +319,8 @@ class _SettingsManagementScreenState extends State<SettingsManagementScreen> {
                       decoration: BoxDecoration(
                         color: AppTheme.surfaceColor,
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.grey.withValues(alpha: 0.3)),
+                        border: Border.all(
+                            color: Colors.grey.withValues(alpha: 0.3)),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -327,10 +334,15 @@ class _SettingsManagementScreenState extends State<SettingsManagementScreen> {
                             ),
                           ),
                           const SizedBox(height: 12),
-                          _buildInfoRow('Shipping Fee', 'Rs ${settingsProvider.shippingFee.toStringAsFixed(2)}'),
-                          _buildInfoRow('Tax Rate', '${(settingsProvider.taxRate * 100).toStringAsFixed(1)}%'),
+                          _buildInfoRow('Shipping Fee',
+                              'Rs ${settingsProvider.shippingFee.toStringAsFixed(2)}'),
+                          _buildInfoRow('Tax Rate',
+                              '${(settingsProvider.taxRate * 100).toStringAsFixed(1)}%'),
                           _buildInfoRow('Currency', settingsProvider.currency),
-                          _buildInfoRow('Last Updated', _formatDate(settingsProvider.settings!.updatedAt)),
+                          _buildInfoRow(
+                              'Last Updated',
+                              _formatDate(
+                                  settingsProvider.settings!.updatedAt)),
                         ],
                       ),
                     ),
@@ -343,7 +355,8 @@ class _SettingsManagementScreenState extends State<SettingsManagementScreen> {
     );
   }
 
-  Widget _buildSection(String title, IconData icon, Color color, List<Widget> children) {
+  Widget _buildSection(
+      String title, IconData icon, Color color, List<Widget> children) {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(

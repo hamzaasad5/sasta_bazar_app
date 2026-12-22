@@ -1,3 +1,4 @@
+import '../../core/widgets/shop_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
@@ -28,8 +29,9 @@ class _ReelsSectionScreenState extends State<ReelsSectionScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<ReelProvider>().loadReels();
-      context.read<CategoryProvider>().loadCategories();
+      if (!mounted) return;
+      context.read<ReelProvider>().ensureLoaded();
+      context.read<CategoryProvider>().ensureLoaded();
     });
   }
 
@@ -39,9 +41,29 @@ class _ReelsSectionScreenState extends State<ReelsSectionScreen> {
     super.dispose();
   }
 
+  void _selectCategory(String category) {
+    setState(() {
+      _selectedCategory = category;
+      _currentIndex = 0;
+    });
+    context.read<ReelProvider>().setSelectedCategory(category);
+    if (_pageController.hasClients) {
+      _pageController.jumpToPage(0);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return PopScope<Object?>(
+      // The first Android/system Back while a category is selected returns
+      // the reel feed to All instead of popping the tab and closing the app.
+      canPop: _selectedCategory == 'All',
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop && _selectedCategory != 'All') {
+          _selectCategory('All');
+        }
+      },
+      child: Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(
         backgroundColor: Colors.black,
@@ -49,163 +71,122 @@ class _ReelsSectionScreenState extends State<ReelsSectionScreen> {
         elevation: 0,
         toolbarHeight: 60,
         title: const AppBarLogoWidget(),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => context.push('/'),
-        ),
+        automaticallyImplyLeading: false,
         actions: [
           CartIconButton(onPressed: () => context.push(AppRoutesConst.cart)),
         ],
       ),
       body: Consumer<ReelProvider>(
         builder: (context, reelProvider, child) {
-          if (reelProvider.isLoading) {
-            return const Center(
-              child: CircularProgressIndicator(
-                color: AppTheme.primaryColor,
-              ),
-            );
-          }
-
-          // Filter reels by category
           final filteredReels = _selectedCategory == 'All'
               ? reelProvider.reels
               : reelProvider.reels
                   .where((reel) => reel.category == _selectedCategory)
                   .toList();
 
-          if (filteredReels.isEmpty) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.videocam_off,
-                    size: 64,
-                    color: Colors.grey[600],
-                  ),
-                  const SizedBox(height: 16),
+          Widget content;
+          if (reelProvider.isLoading) {
+            content = const Center(
+                child: CircularProgressIndicator(color: AppTheme.primaryColor));
+          } else if (reelProvider.error != null) {
+            content = ShopEmptyState(
+                icon: Icons.wifi_off_rounded,
+                title: 'Videos could not load',
+                message: reelProvider.error!,
+                onAction: () => reelProvider.loadReels());
+          } else if (filteredReels.isEmpty) {
+            content = Center(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 64, 24, 24),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.videocam_off_rounded,
+                      size: 58, color: Colors.grey[600]),
+                  const SizedBox(height: 14),
                   Text(
                     _selectedCategory == 'All'
-                        ? 'No reels available'
-                        : 'No reels in $_selectedCategory category',
+                        ? 'No reels available yet'
+                        : 'No reels in $_selectedCategory yet',
+                    textAlign: TextAlign.center,
                     style: TextStyle(
-                      color: Colors.grey[600],
-                      fontSize: 18,
-                    ),
+                        color: Colors.grey[300],
+                        fontSize: 17,
+                        fontWeight: FontWeight.w600),
                   ),
-                ],
+                  if (_selectedCategory != 'All') ...[
+                    const SizedBox(height: 8),
+                    TextButton.icon(
+                      onPressed: () => _selectCategory('All'),
+                      icon: const Icon(Icons.grid_view_rounded),
+                      label: const Text('Show all reels'),
+                    ),
+                  ],
+                ]),
               ),
+            );
+          } else {
+            content = PageView.builder(
+              key: ValueKey(_selectedCategory),
+              controller: _pageController,
+              scrollDirection: Axis.vertical,
+              onPageChanged: (index) => setState(() => _currentIndex = index),
+              itemCount: filteredReels.length,
+              itemBuilder: (context, index) =>
+                  _buildFullScreenReel(filteredReels[index], index),
             );
           }
 
-          return Stack(
-            children: [
-              // Full-screen video PageView
-              PageView.builder(
-                controller: _pageController,
-                scrollDirection: Axis.vertical,
-                onPageChanged: (index) {
-                  setState(() {
-                    _currentIndex = index;
-                  });
-                },
-                itemCount: filteredReels.length,
-                itemBuilder: (context, index) {
-                  final reel = filteredReels[index];
-                  return _buildFullScreenReel(reel, index);
-                },
-              ),
-              
-              // Category filter overlay at top
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                child: Container(
-                  height: 50,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: Consumer<CategoryProvider>(
-                    builder: (context, categoryProvider, child) {
-                      final categories = ['All', ...categoryProvider.categories];
-                      
-                      // If no categories from admin, show only "All"
-                      if (categoryProvider.categories.isEmpty) {
-                        return Center(
-                          child: FilterChip(
-                            label: const Text(
-                              'All',
-                              style: TextStyle(
-                                color: Colors.black,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            selected: _selectedCategory == 'All',
-                            onSelected: (selected) {
-                              setState(() {
-                                _selectedCategory = 'All';
-                                _currentIndex = 0;
-                              });
-                              context.read<ReelProvider>().setSelectedCategory('All');
-                              _pageController.animateToPage(
-                                0,
-                                duration: const Duration(milliseconds: 300),
-                                curve: Curves.easeInOut,
-                              );
-                            },
-                            backgroundColor: Colors.black.withOpacity(0.7),
-                            selectedColor: AppTheme.primaryColor,
-                            checkmarkColor: Colors.black,
-                          ),
-                        );
-                      }
-                      
-                      return ListView.builder(
-                        scrollDirection: Axis.horizontal,
-                        itemCount: categories.length,
-                        itemBuilder: (context, index) {
-                          final category = categories[index];
-                      final isSelected = category == _selectedCategory;
-                      
-                      return Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: FilterChip(
-                          label: Text(
-                            category,
-                            style: TextStyle(
-                              color: isSelected ? Colors.black : Colors.white,
-                              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                            ),
-                          ),
-                          selected: isSelected,
-                          onSelected: (selected) {
-                            setState(() {
-                              _selectedCategory = category;
-                              _currentIndex = 0;
-                            });
-                            context.read<ReelProvider>().setSelectedCategory(category);
-                            _pageController.animateToPage(
-                              0,
-                              duration: const Duration(milliseconds: 300),
-                              curve: Curves.easeInOut,
-                            );
-                          },
-                          backgroundColor: Colors.black.withOpacity(0.7),
+          return Stack(children: [
+            Positioned.fill(child: content),
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: SizedBox(
+                height: 54,
+                child: Consumer<CategoryProvider>(
+                  builder: (context, categoryProvider, _) {
+                    final categories = <String>[
+                      'All',
+                      ...categoryProvider.categoriesFor(
+                        reelProvider.reels.map((reel) => reel.category),
+                      ),
+                    ];
+                    return ListView.separated(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      scrollDirection: Axis.horizontal,
+                      itemCount: categories.length,
+                      separatorBuilder: (_, __) => const SizedBox(width: 8),
+                      itemBuilder: (context, index) {
+                        final category = categories[index];
+                        final selected = category == _selectedCategory;
+                        return FilterChip(
+                          label: Text(category),
+                          selected: selected,
+                          showCheckmark: false,
+                          onSelected: (_) => _selectCategory(category),
+                          backgroundColor: Colors.black.withOpacity(.72),
                           selectedColor: AppTheme.primaryColor,
-                          checkmarkColor: Colors.black,
-                        ),
-                      );
-                    },
-                      );
-                    },
-                  ),
+                          labelStyle: TextStyle(
+                              color: selected ? Colors.black : Colors.white,
+                              fontWeight: selected
+                                  ? FontWeight.w700
+                                  : FontWeight.w500),
+                          side: BorderSide(
+                              color: selected
+                                  ? AppTheme.primaryColor
+                                  : Colors.white24),
+                        );
+                      },
+                    );
+                  },
                 ),
               ),
-            ],
-          );
+            ),
+          ]);
         },
       ),
       bottomNavigationBar: const AppBottomNav(currentIndex: 2),
+      ),
     );
   }
 
@@ -228,7 +209,7 @@ class _ReelsSectionScreenState extends State<ReelsSectionScreen> {
               showControls: false, // Hide default controls
             ),
           ),
-          
+
           // Gradient overlay for better text readability (does not block taps)
           Positioned.fill(
             child: IgnorePointer(
@@ -250,7 +231,7 @@ class _ReelsSectionScreenState extends State<ReelsSectionScreen> {
               ),
             ),
           ),
-          
+
           // Product info overlay at bottom
           Positioned(
             bottom: 0,
@@ -274,7 +255,7 @@ class _ReelsSectionScreenState extends State<ReelsSectionScreen> {
                     overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 8),
-                  
+
                   // Price and sizes
                   Row(
                     children: [
@@ -291,10 +272,12 @@ class _ReelsSectionScreenState extends State<ReelsSectionScreen> {
                         child: SingleChildScrollView(
                           scrollDirection: Axis.horizontal,
                           child: Row(
-                            children: (reel.availableSizes as List<String>).map<Widget>((size) {
+                            children: (reel.availableSizes as List<String>)
+                                .map<Widget>((size) {
                               return Container(
                                 margin: const EdgeInsets.only(right: 8),
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 4),
                                 decoration: BoxDecoration(
                                   color: Colors.white.withOpacity(0.2),
                                   borderRadius: BorderRadius.circular(12),
@@ -315,7 +298,7 @@ class _ReelsSectionScreenState extends State<ReelsSectionScreen> {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  
+
                   // Add to Cart button
                   SizedBox(
                     width: double.infinity,
@@ -338,7 +321,7 @@ class _ReelsSectionScreenState extends State<ReelsSectionScreen> {
                           createdAt: reel.createdAt,
                           updatedAt: reel.updatedAt,
                         );
-                        
+
                         context.read<CartProvider>().addToCart(productModel);
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
@@ -369,7 +352,7 @@ class _ReelsSectionScreenState extends State<ReelsSectionScreen> {
               ),
             ),
           ),
-          
+
           // Video index indicator (optional)
           Positioned(
             top: 60,

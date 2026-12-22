@@ -154,7 +154,12 @@ class ImageStorageService {
       for (final key in _hiveBox!.keys) {
         // This is a simplified cleanup - in practice you might want to store metadata
         // about when images were stored to make better cleanup decisions
-        keysToRemove.add(key.toString());
+        final timestamp = int.tryParse(key.toString().split('_').first);
+        if (timestamp != null &&
+            DateTime.fromMillisecondsSinceEpoch(timestamp).isBefore(
+                DateTime.now().subtract(Duration(days: maxAgeInDays)))) {
+          keysToRemove.add(key.toString());
+        }
       }
 
       for (final key in keysToRemove) {

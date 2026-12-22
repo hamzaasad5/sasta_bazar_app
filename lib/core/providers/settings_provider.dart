@@ -1,8 +1,8 @@
-import 'package:flutter/material.dart';
 import '../models/settings_model.dart';
 import '../services/firebase_service.dart';
+import '../services/data_status.dart';
 
-class SettingsProvider extends ChangeNotifier {
+class SettingsProvider extends SafeChangeNotifier {
   SettingsModel? _settings;
   bool _isLoading = false;
   String? _error;
@@ -28,19 +28,19 @@ class SettingsProvider extends ChangeNotifier {
     try {
       final snapshot = await FirebaseService.settingsCollection
           .doc('app_settings')
-          .get();
+          .get()
+          .timeout(dataReadTimeout);
 
       if (snapshot.exists) {
         _settings = SettingsModel.fromFirestore(snapshot);
       } else {
-        // Create default settings if they don't exist
-        await createDefaultSettings();
+        _settings = null;
       }
-      
+
       _isLoading = false;
       notifyListeners();
     } catch (e) {
-      _error = e.toString();
+      _error = dataErrorMessage(e);
       _isLoading = false;
       notifyListeners();
     }
@@ -62,7 +62,7 @@ class SettingsProvider extends ChangeNotifier {
 
       _settings = defaultSettings;
     } catch (e) {
-      _error = e.toString();
+      _error = dataErrorMessage(e);
       notifyListeners();
     }
   }
@@ -74,17 +74,18 @@ class SettingsProvider extends ChangeNotifier {
   }) async {
     try {
       final updatedSettings = _settings?.copyWith(
-        shippingFee: shippingFee,
-        taxRate: taxRate,
-        currency: currency,
-        updatedAt: DateTime.now(),
-      ) ?? SettingsModel(
-        id: 'app_settings',
-        shippingFee: shippingFee ?? 10.0,
-        taxRate: taxRate ?? 0.1,
-        currency: currency ?? 'PKR',
-        updatedAt: DateTime.now(),
-      );
+            shippingFee: shippingFee,
+            taxRate: taxRate,
+            currency: currency,
+            updatedAt: DateTime.now(),
+          ) ??
+          SettingsModel(
+            id: 'app_settings',
+            shippingFee: shippingFee ?? 10.0,
+            taxRate: taxRate ?? 0.1,
+            currency: currency ?? 'PKR',
+            updatedAt: DateTime.now(),
+          );
 
       await FirebaseService.settingsCollection
           .doc('app_settings')
@@ -94,7 +95,7 @@ class SettingsProvider extends ChangeNotifier {
       notifyListeners();
       return true;
     } catch (e) {
-      _error = e.toString();
+      _error = dataErrorMessage(e);
       notifyListeners();
       return false;
     }

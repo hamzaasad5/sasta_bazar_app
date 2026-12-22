@@ -1,6 +1,7 @@
+import '../../core/routes/app_navigation.dart';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../core/routes/app_router.dart';
 import '../../core/theme/app_theme.dart';
@@ -10,9 +11,6 @@ import '../../core/models/product_model.dart';
 import '../../core/utils/image_utils.dart';
 import '../../core/services/image_storage_service.dart';
 import '../../core/widgets/product_image_widget.dart';
-
-
-
 
 class ProductManagementScreen extends StatefulWidget {
   const ProductManagementScreen({super.key});
@@ -37,6 +35,17 @@ class _ProductManagementScreenState extends State<ProductManagementScreen> {
   bool _isLoading = false;
   bool _isAddingProduct = false;
   ProductModel? _editingProduct;
+  VoidCallback? _editorRefresh;
+
+  void _refreshEditor([VoidCallback? update]) {
+    update?.call();
+    final refreshEditor = _editorRefresh;
+    if (refreshEditor != null) {
+      refreshEditor();
+    } else if (mounted) {
+      setState(() {});
+    }
+  }
 
   // Remove hardcoded categories list - we'll use the dynamic list from CategoryProvider instead
 
@@ -44,8 +53,9 @@ class _ProductManagementScreenState extends State<ProductManagementScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<ProductProvider>().loadProducts(adminView: true);
-      context.read<CategoryProvider>().loadCategories();
+      if (!mounted) return;
+      context.read<ProductProvider>().ensureLoaded(adminView: true);
+      context.read<CategoryProvider>().ensureLoaded();
     });
   }
 
@@ -74,7 +84,8 @@ class _ProductManagementScreenState extends State<ProductManagementScreen> {
         ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => context.push(AppRoutesConst.adminDashboard),
+          onPressed: () => AppNavigation.back(context,
+              fallback: AppRoutesConst.adminDashboard),
         ),
         actions: [
           IconButton(
@@ -433,343 +444,10 @@ class _ProductManagementScreenState extends State<ProductManagementScreen> {
   }
 
   void _showProductDialog() {
-    showDialog(
-      context: context,
-      builder: (context) => Dialog(
-        backgroundColor: AppTheme.backgroundColor,
-        child: Container(
-          width: double.maxFinite,
-          constraints: const BoxConstraints(maxHeight: 700),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Header
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: AppTheme.surfaceColor,
-                  borderRadius:
-                      const BorderRadius.vertical(top: Radius.circular(12)),
-                ),
-                child: Row(
-                  children: [
-                    Text(
-                      _isAddingProduct ? 'Add New Product' : 'Edit Product',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const Spacer(),
-                    IconButton(
-                      icon: const Icon(Icons.close, color: Colors.white),
-                      onPressed: () => Navigator.pop(context),
-                    ),
-                  ],
-                ),
-              ),
-
-              // Form
-              Expanded(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(16),
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      children: [
-                        // Images Section
-                        _buildImagesSection(),
-                        const SizedBox(height: 16),
-
-                        // Title
-                        TextFormField(
-                          controller: _titleController,
-                          style: const TextStyle(color: Colors.white),
-                          decoration: const InputDecoration(
-                            labelText: 'Product Title',
-                            labelStyle: TextStyle(color: Colors.grey),
-                            border: OutlineInputBorder(),
-                            enabledBorder: OutlineInputBorder(
-                              borderSide: BorderSide(color: Colors.grey),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderSide:
-                                  BorderSide(color: AppTheme.primaryColor),
-                            ),
-                          ),
-                          validator: (value) {
-                            if (value == null || value.isEmpty) {
-                              return 'Please enter product title';
-                            }
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: 16),
-
-                        // Description
-                        TextFormField(
-                          controller: _descriptionController,
-                          style: const TextStyle(color: Colors.white),
-                          maxLines: 3,
-                          decoration: const InputDecoration(
-                            labelText: 'Description',
-                            labelStyle: TextStyle(color: Colors.grey),
-                            border: OutlineInputBorder(),
-                            enabledBorder: OutlineInputBorder(
-                              borderSide: BorderSide(color: Colors.grey),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderSide:
-                                  BorderSide(color: AppTheme.primaryColor),
-                            ),
-                          ),
-                          validator: (value) {
-                            if (value == null || value.isEmpty) {
-                              return 'Please enter product description';
-                            }
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: 16),
-
-                        // Price and Stock
-                        Row(
-                          children: [
-                            Expanded(
-                              child: TextFormField(
-                                controller: _priceController,
-                                style: const TextStyle(color: Colors.white),
-                                keyboardType: TextInputType.number,
-                                decoration: const InputDecoration(
-                                  labelText: 'Price (₨)',
-                                  labelStyle: TextStyle(color: Colors.grey),
-                                  border: OutlineInputBorder(),
-                                  enabledBorder: OutlineInputBorder(
-                                    borderSide: BorderSide(color: Colors.grey),
-                                  ),
-                                  focusedBorder: OutlineInputBorder(
-                                    borderSide: BorderSide(
-                                        color: AppTheme.primaryColor),
-                                  ),
-                                ),
-                                validator: (value) {
-                                  if (value == null || value.isEmpty) {
-                                    return 'Please enter price';
-                                  }
-                                  if (double.tryParse(value) == null) {
-                                    return 'Please enter valid price';
-                                  }
-                                  return null;
-                                },
-                              ),
-                            ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: TextFormField(
-                                controller: _stockController,
-                                style: const TextStyle(color: Colors.white),
-                                keyboardType: TextInputType.number,
-                                decoration: const InputDecoration(
-                                  labelText: 'Stock Quantity',
-                                  labelStyle: TextStyle(color: Colors.grey),
-                                  border: OutlineInputBorder(),
-                                  enabledBorder: OutlineInputBorder(
-                                    borderSide: BorderSide(color: Colors.grey),
-                                  ),
-                                  focusedBorder: OutlineInputBorder(
-                                    borderSide: BorderSide(
-                                        color: AppTheme.primaryColor),
-                                  ),
-                                ),
-                                validator: (value) {
-                                  if (value == null || value.isEmpty) {
-                                    return 'Please enter stock quantity';
-                                  }
-                                  if (int.tryParse(value) == null) {
-                                    return 'Please enter valid quantity';
-                                  }
-                                  return null;
-                                },
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 16),
-
-                        // Category
-                        DropdownButtonFormField<String>(
-                          value: _categoryController.text.isEmpty
-                              ? null
-                              : _categoryController.text,
-                          style: const TextStyle(color: Colors.white),
-                          dropdownColor: AppTheme.surfaceColor,
-                          decoration: const InputDecoration(
-                            labelText: 'Category',
-                            labelStyle: TextStyle(color: Colors.grey),
-                            border: OutlineInputBorder(),
-                            enabledBorder: OutlineInputBorder(
-                              borderSide: BorderSide(color: Colors.grey),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderSide:
-                                  BorderSide(color: AppTheme.primaryColor),
-                            ),
-                          ),
-                          items: context
-                              .read<CategoryProvider>()
-                              .categories
-                              .map((category) {
-                            return DropdownMenuItem(
-                              value: category,
-                              child: Text(category,
-                                  style: const TextStyle(color: Colors.white)),
-                            );
-                          }).toList(),
-                          onChanged: (value) {
-                            if (value != null) {
-                              _categoryController.text = value;
-                            }
-                          },
-                          validator: (value) {
-                            if (value == null || value.isEmpty) {
-                              return 'Please select a category';
-                            }
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: 16),
-
-                        // Available Sizes (comma-separated input)
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Available Sizes',
-                              style: TextStyle(
-                                color: Colors.grey,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            TextFormField(
-                              controller: _sizesInputController,
-                              style: const TextStyle(color: Colors.white),
-                              decoration: const InputDecoration(
-                                labelText: 'Enter sizes (comma-separated)',
-                                hintText: 'e.g., S, M, L or 30, 32, 34',
-                                labelStyle: TextStyle(color: Colors.grey),
-                                border: OutlineInputBorder(),
-                                enabledBorder: OutlineInputBorder(
-                                  borderSide: BorderSide(color: Colors.grey),
-                                ),
-                                focusedBorder: OutlineInputBorder(
-                                  borderSide:
-                                      BorderSide(color: AppTheme.primaryColor),
-                                ),
-                              ),
-                              onChanged: (value) {
-                                final parsed = value
-                                    .split(RegExp(r'[;,]\s*|\s*,\s*'))
-                                    .map((s) => s.trim())
-                                    .where((s) => s.isNotEmpty)
-                                    .toSet()
-                                    .toList();
-                                setState(() {
-                                  _selectedSizes = parsed;
-                                });
-                              },
-                              validator: (value) {
-                                final parsed = (value ?? '')
-                                    .split(RegExp(r'[;,]\s*|\s*,\s*'))
-                                    .map((s) => s.trim())
-                                    .where((s) => s.isNotEmpty)
-                                    .toList();
-                                if (parsed.isEmpty) {
-                                  return 'Please enter at least one size';
-                                }
-                                return null;
-                              },
-                            ),
-                            const SizedBox(height: 8),
-                            if (_selectedSizes.isNotEmpty)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 12, vertical: 6),
-                                decoration: BoxDecoration(
-                                  color: AppTheme.primaryColor.withOpacity(0.1),
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(
-                                    color:
-                                        AppTheme.primaryColor.withOpacity(0.3),
-                                    width: 1,
-                                  ),
-                                ),
-                                child: Text(
-                                  'Selected sizes: ${_selectedSizes.join(', ')}',
-                                  style: TextStyle(
-                                    color: AppTheme.primaryColor,
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-
-              // Actions
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: AppTheme.surfaceColor,
-                  borderRadius:
-                      const BorderRadius.vertical(bottom: Radius.circular(12)),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () => Navigator.pop(context),
-                        child: const Text('Cancel'),
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: ElevatedButton(
-                        onPressed: _isLoading ? null : _saveProduct,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppTheme.primaryColor,
-                          foregroundColor: Colors.black,
-                        ),
-                        child: _isLoading
-                            ? const SizedBox(
-                                height: 20,
-                                width: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  valueColor: AlwaysStoppedAnimation<Color>(
-                                      Colors.black),
-                                ),
-                              )
-                            : Text(_isAddingProduct
-                                ? 'Add Product'
-                                : 'Update Product'),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => _ProductEditorPage(owner: this),
+      fullscreenDialog: true,
+    ));
   }
 
   Widget _buildImagesSection() {
@@ -891,7 +569,8 @@ class _ProductManagementScreenState extends State<ProductManagementScreen> {
                   left: 4,
                   bottom: 4,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: BoxDecoration(
                       color: Colors.black.withOpacity(0.6),
                       borderRadius: BorderRadius.circular(10),
@@ -949,7 +628,8 @@ class _ProductManagementScreenState extends State<ProductManagementScreen> {
     if (source.startsWith('http')) {
       try {
         final uri = Uri.parse(source);
-        final seg = uri.pathSegments.isNotEmpty ? uri.pathSegments.last : source;
+        final seg =
+            uri.pathSegments.isNotEmpty ? uri.pathSegments.last : source;
         return seg;
       } catch (_) {
         return 'image';
@@ -976,29 +656,27 @@ class _ProductManagementScreenState extends State<ProductManagementScreen> {
       if (single != null) files = [single];
     }
 
-    if (files.isEmpty) return;
+    if (!mounted || files.isEmpty) return;
 
-    setState(() {
+    _refreshEditor(() {
       _isLoading = true;
     });
 
+    var addedCount = 0;
     for (final image in files) {
       try {
         print('Processing image: ${image.name}');
         // Process image and store (returns data URL). This ensures immediate runtime preview works.
         final imageDataUrl =
             await ImageStorageService.processAndStoreImage(image);
-        setState(() {
+        if (!mounted) return;
+        _refreshEditor(() {
           _selectedImages.add(imageDataUrl);
+          addedCount++;
         });
       } catch (e) {
         print('Error processing image: $e');
-        // Add a visible placeholder so the user sees something even if processing failed
-        final timestamp = DateTime.now().millisecondsSinceEpoch;
-        setState(() {
-          _selectedImages
-              .add(ImageUtils.getPlaceholderImageUrl(seed: timestamp));
-        });
+        if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Some images failed to process: ${e.toString()}'),
@@ -1008,26 +686,28 @@ class _ProductManagementScreenState extends State<ProductManagementScreen> {
       }
     }
 
-    setState(() {
+    if (!mounted) return;
+    _refreshEditor(() {
       _isLoading = false;
     });
 
+    if (addedCount == 0) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('${files.length} image${files.length > 1 ? 's' : ''} added'),
+        content: Text('$addedCount image${addedCount > 1 ? 's' : ''} added'),
         backgroundColor: Colors.green,
       ),
     );
   }
 
   void _removeImage(int index) {
-    setState(() {
+    _refreshEditor(() {
       _selectedImages.removeAt(index);
     });
   }
 
   Future<void> _saveProduct() async {
-    if (!_formKey.currentState!.validate()) {
+    if (_isLoading || !(_formKey.currentState?.validate() ?? false)) {
       return;
     }
 
@@ -1041,6 +721,19 @@ class _ProductManagementScreenState extends State<ProductManagementScreen> {
       return;
     }
 
+    final price = double.tryParse(_priceController.text.trim());
+    final stock = int.tryParse(_stockController.text.trim());
+    if (price == null ||
+        !price.isFinite ||
+        price <= 0 ||
+        stock == null ||
+        stock < 0) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text(
+            'Enter a valid price and a non-negative whole stock quantity.'),
+      ));
+      return;
+    }
     // Check if at least one size is selected
     if (_selectedSizes.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1052,13 +745,20 @@ class _ProductManagementScreenState extends State<ProductManagementScreen> {
       return;
     }
 
-    setState(() {
+    _refreshEditor(() {
       _isLoading = true;
     });
 
     try {
       // Use the selected images directly - they are now base64 data URLs stored in Hive
       List<String> imagesToSave = _selectedImages;
+
+      if (imagesToSave.fold<int>(
+              0, (size, image) => size + utf8.encode(image).length) >
+          800000) {
+        throw StateError(
+            'Selected images are too large to save together. Please use smaller images.');
+      }
 
       if (imagesToSave.isEmpty) {
         imagesToSave = ImageUtils.getPlaceholderImages(1);
@@ -1067,27 +767,25 @@ class _ProductManagementScreenState extends State<ProductManagementScreen> {
       print('Saving product with ${imagesToSave.length} images');
       for (int i = 0; i < imagesToSave.length; i++) {
         print(
-            'Image $i: ${imagesToSave[i].substring(0, 50)}...'); // Show first 50 chars
+            'Image $i: ${imagesToSave[i].substring(0, imagesToSave[i].length.clamp(0, 50))}...'); // Show first 50 chars
       }
 
       final product = ProductModel(
         id: _editingProduct?.id ?? '',
         title: _titleController.text.trim(),
         description: _descriptionController.text.trim(),
-        price: double.parse(_priceController.text),
+        price: price,
         images: imagesToSave,
         category: _categoryController.text,
         size: _selectedSizes.isNotEmpty ? _selectedSizes.first : 'M',
         availableSizes: _selectedSizes,
         isAvailable: true,
-        stockQuantity: int.parse(_stockController.text),
+        stockQuantity: stock,
         rating: _editingProduct?.rating ?? 0.0,
         reviewCount: _editingProduct?.reviewCount ?? 0,
         createdAt: _editingProduct?.createdAt ?? DateTime.now(),
         updatedAt: DateTime.now(),
       );
-
-      print('Saving product with images: ${product.images}');
 
       bool success;
       if (_isAddingProduct) {
@@ -1096,6 +794,7 @@ class _ProductManagementScreenState extends State<ProductManagementScreen> {
         success = await context.read<ProductProvider>().updateProduct(product);
       }
 
+      if (!mounted) return;
       if (success) {
         Navigator.pop(context);
         // Reload products to show the updated list
@@ -1117,6 +816,7 @@ class _ProductManagementScreenState extends State<ProductManagementScreen> {
         );
       }
     } catch (e) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Error: $e'),
@@ -1124,9 +824,10 @@ class _ProductManagementScreenState extends State<ProductManagementScreen> {
         ),
       );
     } finally {
-      setState(() {
-        _isLoading = false;
-      });
+      if (mounted)
+        _refreshEditor(() {
+          _isLoading = false;
+        });
     }
   }
 
@@ -1168,6 +869,7 @@ class _ProductManagementScreenState extends State<ProductManagementScreen> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         backgroundColor: AppTheme.surfaceColor,
         title: const Text(
           'Delete Product',
@@ -1185,27 +887,237 @@ class _ProductManagementScreenState extends State<ProductManagementScreen> {
           TextButton(
             onPressed: () async {
               Navigator.pop(context);
-              final success = await context.read<ProductProvider>().deleteProduct(product.id);
+              final success = await context
+                  .read<ProductProvider>()
+                  .deleteProduct(product.id);
               if (!mounted) return;
               if (success) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Product deleted successfully!'),
-          backgroundColor: Colors.green,
-        ),
-      );
-    } else {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
-          content: Text('Failed to delete product'),
-          backgroundColor: Colors.red,
-        ),
+                    content: Text('Product deleted successfully!'),
+                    backgroundColor: Colors.green,
+                  ),
+                );
+              } else {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Failed to delete product'),
+                    backgroundColor: Colors.red,
+                  ),
                 );
               }
             },
             child: const Text('Delete', style: TextStyle(color: Colors.red)),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ProductEditorPage extends StatefulWidget {
+  final _ProductManagementScreenState owner;
+  const _ProductEditorPage({required this.owner});
+
+  @override
+  State<_ProductEditorPage> createState() => _ProductEditorPageState();
+}
+
+class _ProductEditorPageState extends State<_ProductEditorPage> {
+  _ProductManagementScreenState get owner => widget.owner;
+
+  @override
+  void initState() {
+    super.initState();
+    owner._editorRefresh = () {
+      if (mounted) setState(() {});
+    };
+  }
+
+  @override
+  void dispose() {
+    owner._editorRefresh = null;
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final categories = owner.context.read<CategoryProvider>().categories;
+    return PopScope(
+      canPop: !owner._isLoading,
+      child: Scaffold(
+        backgroundColor: AppTheme.backgroundColor,
+        appBar: AppBar(
+          backgroundColor: AppTheme.backgroundColor,
+          title: Text(owner._isAddingProduct ? 'Add product' : 'Edit product'),
+          leading: IconButton(
+            tooltip: 'Back',
+            onPressed: () => Navigator.of(context).maybePop(),
+            icon: const Icon(Icons.arrow_back_rounded),
+          ),
+        ),
+        body: SafeArea(
+          top: false,
+          child: Form(
+            key: owner._formKey,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: AppTheme.cardColor,
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Product photos',
+                          style: TextStyle(
+                              fontSize: 17, fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 12),
+                      owner._buildImagesSection(),
+                      if (owner._isLoading) ...[
+                        const SizedBox(height: 12),
+                        const LinearProgressIndicator(
+                            color: AppTheme.primaryColor),
+                        const SizedBox(height: 6),
+                        const Text('Preparing images…',
+                            style: TextStyle(color: Colors.white70)),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 20),
+                const Text('Product details',
+                    style:
+                        TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: owner._titleController,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: const InputDecoration(
+                      labelText: 'Product title',
+                      prefixIcon: Icon(Icons.title_rounded)),
+                  validator: (v) => v == null || v.trim().isEmpty
+                      ? 'Enter a product title'
+                      : null,
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: owner._descriptionController,
+                  textCapitalization: TextCapitalization.sentences,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                      labelText: 'Description',
+                      prefixIcon: Icon(Icons.notes_rounded),
+                      alignLabelWithHint: true),
+                  validator: (v) => v == null || v.trim().isEmpty
+                      ? 'Enter a description'
+                      : null,
+                ),
+                const SizedBox(height: 12),
+                Row(children: [
+                  Expanded(
+                      child: TextFormField(
+                    controller: owner._priceController,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    decoration: const InputDecoration(
+                        labelText: 'Price (PKR)',
+                        prefixIcon: Icon(Icons.currency_rupee_rounded)),
+                    validator: (v) => double.tryParse((v ?? '').trim()) == null
+                        ? 'Enter a valid price'
+                        : null,
+                  )),
+                  const SizedBox(width: 12),
+                  Expanded(
+                      child: TextFormField(
+                    controller: owner._stockController,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                        labelText: 'Stock',
+                        prefixIcon: Icon(Icons.inventory_2_outlined)),
+                    validator: (v) => int.tryParse((v ?? '').trim()) == null
+                        ? 'Enter valid stock'
+                        : null,
+                  )),
+                ]),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  initialValue:
+                      categories.contains(owner._categoryController.text)
+                          ? owner._categoryController.text
+                          : null,
+                  dropdownColor: AppTheme.surfaceColor,
+                  decoration: const InputDecoration(
+                      labelText: 'Category',
+                      prefixIcon: Icon(Icons.category_outlined)),
+                  items: categories
+                      .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) owner._categoryController.text = v;
+                  },
+                  validator: (v) =>
+                      v == null || v.isEmpty ? 'Choose a category' : null,
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: owner._sizesInputController,
+                  decoration: const InputDecoration(
+                      labelText: 'Available sizes',
+                      hintText: 'For example: S, M, L or 30, 32, 34',
+                      prefixIcon: Icon(Icons.straighten_rounded)),
+                  onChanged: (value) {
+                    owner._refreshEditor(() {
+                      owner._selectedSizes = value
+                          .split(RegExp(r'[,;]'))
+                          .map((s) => s.trim())
+                          .where((s) => s.isNotEmpty)
+                          .toSet()
+                          .toList();
+                    });
+                  },
+                  validator: (v) => (v ?? '')
+                          .split(RegExp(r'[,;]'))
+                          .where((s) => s.trim().isNotEmpty)
+                          .isEmpty
+                      ? 'Enter at least one size'
+                      : null,
+                ),
+                if (owner._selectedSizes.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text('Sizes: ${owner._selectedSizes.join(', ')}',
+                      style: const TextStyle(color: AppTheme.primaryColor)),
+                ],
+                const SizedBox(height: 24),
+              ],
+            ),
+          ),
+        ),
+        bottomNavigationBar: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            child: FilledButton.icon(
+              onPressed: owner._isLoading ? null : owner._saveProduct,
+              icon: owner._isLoading
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2))
+                  : Icon(owner._isAddingProduct
+                      ? Icons.add_rounded
+                      : Icons.save_rounded),
+              label: Text(owner._isLoading
+                  ? 'Please wait…'
+                  : owner._isAddingProduct
+                      ? 'Add product'
+                      : 'Save changes'),
+            ),
+          ),
+        ),
       ),
     );
   }

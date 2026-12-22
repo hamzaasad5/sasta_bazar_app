@@ -7,12 +7,13 @@ class AppBarLogoWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     return Image.asset(
       'assets/images/sasta_bazar_logo.png',
-      height: 100,
+      height: 62,
+      width: 100,
       fit: BoxFit.contain,
       filterQuality: FilterQuality.high,
       errorBuilder: (context, error, stackTrace) {
         return Container(
-          height: 100,
+          height: 62,
           padding: const EdgeInsets.symmetric(horizontal: 20),
           decoration: BoxDecoration(
             color: Colors.amber,

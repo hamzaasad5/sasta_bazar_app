@@ -197,7 +197,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                   _passwordController.text,
                                 );
                                 if (error == null && mounted) {
-                                  context.push(AppRoutesConst.home);
+                                  context.go(AppRoutesConst.home);
                                 } else if (error != null && mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
@@ -265,7 +265,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           AppTheme.bodyStyle.copyWith(color: Colors.grey[400]),
                     ),
                     TextButton(
-                      onPressed: () => context.push(AppRoutesConst.login),
+                      onPressed: () => context.go(AppRoutesConst.login),
                       child: const Text(
                         'Sign In',
                         style: TextStyle(

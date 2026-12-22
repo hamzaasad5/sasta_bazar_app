@@ -1,8 +1,8 @@
-import 'package:flutter/material.dart';
 import '../models/review_model.dart';
 import '../services/firebase_service.dart';
+import '../services/data_status.dart';
 
-class ReviewProvider extends ChangeNotifier {
+class ReviewProvider extends SafeChangeNotifier {
   List<ReviewModel> _reviews = [];
   List<ReviewModel> _productReviews = [];
   bool _isLoading = false;
@@ -13,9 +13,7 @@ class ReviewProvider extends ChangeNotifier {
   bool get isLoading => _isLoading;
   String? get error => _error;
 
-  ReviewProvider() {
-    loadReviews();
-  }
+  ReviewProvider();
 
   Future<void> loadReviews() async {
     _isLoading = true;
@@ -25,7 +23,8 @@ class ReviewProvider extends ChangeNotifier {
     try {
       final snapshot = await FirebaseService.reviewsCollection
           .orderBy('createdAt', descending: true)
-          .get();
+          .get()
+          .timeout(dataReadTimeout);
 
       _reviews =
           snapshot.docs.map((doc) => ReviewModel.fromFirestore(doc)).toList();
@@ -33,7 +32,26 @@ class ReviewProvider extends ChangeNotifier {
       _isLoading = false;
       notifyListeners();
     } catch (e) {
-      _error = e.toString();
+      _error = dataErrorMessage(e);
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> loadUserReviews(String userId) async {
+    _isLoading = true;
+    _error = null;
+    notifyListeners();
+    try {
+      final snapshot = await FirebaseService.reviewsCollection
+          .where('userId', isEqualTo: userId)
+          .get()
+          .timeout(dataReadTimeout);
+      _reviews =
+          snapshot.docs.map((doc) => ReviewModel.fromFirestore(doc)).toList();
+    } catch (error) {
+      _error = dataErrorMessage(error);
+    } finally {
       _isLoading = false;
       notifyListeners();
     }
@@ -47,8 +65,8 @@ class ReviewProvider extends ChangeNotifier {
     try {
       final snapshot = await FirebaseService.reviewsCollection
           .where('productId', isEqualTo: productId)
-          .orderBy('createdAt', descending: true)
-          .get();
+          .get()
+          .timeout(dataReadTimeout);
 
       _productReviews =
           snapshot.docs.map((doc) => ReviewModel.fromFirestore(doc)).toList();
@@ -56,7 +74,7 @@ class ReviewProvider extends ChangeNotifier {
       _isLoading = false;
       notifyListeners();
     } catch (e) {
-      _error = e.toString();
+      _error = dataErrorMessage(e);
       _isLoading = false;
       notifyListeners();
     }
@@ -76,7 +94,7 @@ class ReviewProvider extends ChangeNotifier {
 
       return true;
     } catch (e) {
-      _error = e.toString();
+      _error = dataErrorMessage(e);
       notifyListeners();
       return false;
     }
@@ -87,7 +105,8 @@ class ReviewProvider extends ChangeNotifier {
       // Get all reviews for this product
       final snapshot = await FirebaseService.reviewsCollection
           .where('productId', isEqualTo: productId)
-          .get();
+          .get()
+          .timeout(dataReadTimeout);
 
       final reviews =
           snapshot.docs.map((doc) => ReviewModel.fromFirestore(doc)).toList();

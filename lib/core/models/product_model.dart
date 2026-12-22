@@ -38,14 +38,10 @@ class ProductModel {
   factory ProductModel.fromFirestore(DocumentSnapshot doc) {
     Map<String, dynamic> data = doc.data() as Map<String, dynamic>;
     List<String> images = List<String>.from(data['images'] ?? []);
-    
-    print('Original images from Firestore: $images');
-    
+
     // Use ImageUtils to ensure valid images with fallback mechanism
     images = ImageUtils.ensureValidImages(images);
-    
-    print('Processed images: $images');
-    
+
     return ProductModel(
       id: doc.id,
       title: data['title'] ?? '',
@@ -54,7 +50,8 @@ class ProductModel {
       images: images,
       category: data['category'] ?? '',
       size: data['size'] ?? 'Medium',
-      availableSizes: List<String>.from(data['availableSizes'] ?? ['S', 'M', 'L']),
+      availableSizes:
+          List<String>.from(data['availableSizes'] ?? ['S', 'M', 'L']),
       isAvailable: data['isAvailable'] ?? true,
       stockQuantity: data['stockQuantity'] ?? 0,
       rating: (data['rating'] ?? 0).toDouble(),
@@ -67,17 +64,18 @@ class ProductModel {
   // Get images with fallback mechanism
   Future<List<String>> getImagesWithFallback() async {
     final List<String> processedImages = [];
-    
+
     for (final imageData in images) {
       try {
-        final processedImage = await ImageStorageService.getImageWithFallback(imageData);
+        final processedImage =
+            await ImageStorageService.getImageWithFallback(imageData);
         processedImages.add(processedImage);
       } catch (e) {
         print('Error processing image: $e');
         processedImages.add(ImageUtils.getPlaceholderImageUrl());
       }
     }
-    
+
     return processedImages;
   }
 

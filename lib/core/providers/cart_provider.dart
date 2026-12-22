@@ -9,10 +9,12 @@ class CartProvider extends ChangeNotifier {
 
   Map<String, OrderItem> get items => _items;
   List<OrderItem> get cartItems => _items.values.toList();
-  int get itemCount => _items.length;
-  
+  int get itemCount =>
+      _items.values.fold(0, (total, item) => total + item.quantity);
+
   double get subtotal {
-    return _items.values.fold(0.0, (sum, item) => sum + (item.price * item.quantity));
+    return _items.values
+        .fold(0.0, (sum, item) => sum + (item.price * item.quantity));
   }
 
   double get shippingCost => _settingsProvider?.shippingFee ?? 10.0;
@@ -20,23 +22,40 @@ class CartProvider extends ChangeNotifier {
   double get total => subtotal + shippingCost + tax;
 
   void setSettingsProvider(SettingsProvider settingsProvider) {
+    if (identical(_settingsProvider, settingsProvider)) return;
+    _settingsProvider?.removeListener(_onSettingsChanged);
     _settingsProvider = settingsProvider;
-    // Listen to settings changes
-    _settingsProvider?.addListener(() {
-      notifyListeners();
-    });
-    notifyListeners();
+    _settingsProvider?.addListener(_onSettingsChanged);
   }
 
-  void addToCart(ProductModel product, [int quantity = 1, String? selectedSize]) {
+  void _onSettingsChanged() => notifyListeners();
+
+  @override
+  void dispose() {
+    _settingsProvider?.removeListener(_onSettingsChanged);
+    super.dispose();
+  }
+
+  void addToCart(ProductModel product,
+      [int quantity = 1, String? selectedSize]) {
     String size = selectedSize ?? product.size;
-    addItem(product.id, product.title, product.images.isNotEmpty ? product.images.first : '', product.price, size, product.availableSizes, quantity);
+    addItem(
+        product.id,
+        product.title,
+        product.images.isNotEmpty ? product.images.first : '',
+        product.price,
+        size,
+        product.availableSizes,
+        quantity);
   }
 
-  void addItem(String productId, String productTitle, String productImage, double price, String size, List<String> availableSizes, [int quantity = 1]) {
+  void addItem(String productId, String productTitle, String productImage,
+      double price, String size, List<String> availableSizes,
+      [int quantity = 1]) {
+    if (quantity <= 0 || !price.isFinite || price < 0) return;
     // Create a unique key that includes both product ID and size
     String cartItemKey = '$productId-$size';
-    
+
     if (_items.containsKey(cartItemKey)) {
       _items.update(
         cartItemKey,
@@ -71,7 +90,7 @@ class CartProvider extends ChangeNotifier {
   String? _findKey(String productId, {String? size}) {
     if (size != null) {
       final exactKey = '$productId-$size';
-      if (_items.containsKey(exactKey)) return exactKey;
+      return _items.containsKey(exactKey) ? exactKey : null;
     }
     try {
       return _items.keys.firstWhere((k) => k.startsWith('$productId-'));
@@ -110,10 +129,12 @@ class CartProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  void updateSize(String productId, String newSize) {
-    final key = _findKey(productId);
+  void updateSize(String productId, String newSize, {String? size}) {
+    final key = _findKey(productId, size: size);
     if (key == null) return;
     final item = _items[key]!;
+    if (item.availableSizes.isNotEmpty &&
+        !item.availableSizes.contains(newSize)) return;
     // Remove old key and insert with new key reflecting the size
     _items.remove(key);
     final newKey = '${item.productId}-$newSize';
@@ -122,7 +143,7 @@ class CartProvider extends ChangeNotifier {
       productTitle: item.productTitle,
       productImage: item.productImage,
       price: item.price,
-      quantity: item.quantity,
+      quantity: item.quantity + (_items[newKey]?.quantity ?? 0),
       size: newSize,
       availableSizes: item.availableSizes,
     );

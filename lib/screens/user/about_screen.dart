@@ -1,5 +1,5 @@
+import '../../core/routes/app_navigation.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import '../../core/routes/app_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_bar_logo_widget.dart';
@@ -19,7 +19,8 @@ class AboutScreen extends StatelessWidget {
         title: const AppBarLogoWidget(),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () => context.push(AppRoutesConst.profile),
+          onPressed: () =>
+              AppNavigation.back(context, fallback: AppRoutesConst.profile),
         ),
       ),
       body: SingleChildScrollView(
@@ -128,12 +129,16 @@ class AboutScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  _buildFeatureItem('🛍️', 'Product Catalog', 'Browse thousands of products'),
-                  _buildFeatureItem('🛒', 'Shopping Cart', 'Easy checkout process'),
-                  _buildFeatureItem('💳', 'Secure Payments', 'Multiple payment options'),
-                  _buildFeatureItem('📦', 'Fast Delivery', 'Quick and reliable shipping'),
-                  _buildFeatureItem('⭐', 'Reviews & Ratings', 'Customer feedback system'),
-                  
+                  _buildFeatureItem(
+                      '🛍️', 'Product Catalog', 'Browse thousands of products'),
+                  _buildFeatureItem(
+                      '🛒', 'Shopping Cart', 'Easy checkout process'),
+                  _buildFeatureItem(
+                      '💳', 'Secure Payments', 'Multiple payment options'),
+                  _buildFeatureItem(
+                      '📦', 'Fast Delivery', 'Quick and reliable shipping'),
+                  _buildFeatureItem(
+                      '⭐', 'Reviews & Ratings', 'Customer feedback system'),
                 ],
               ),
             ),
@@ -159,9 +164,11 @@ class AboutScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  _buildContactItem(Icons.email, 'Email', 'sastabazarbynabeelaadnan01@gmail.com'),
+                  _buildContactItem(Icons.email, 'Email',
+                      'sastabazarbynabeelaadnan01@gmail.com'),
                   _buildContactItem(Icons.phone, 'Phone', '+923223500500'),
-                  _buildContactItem(Icons.location_on, 'Address', 'Lahore, Pakistan'),
+                  _buildContactItem(
+                      Icons.location_on, 'Address', 'Lahore, Pakistan'),
                 ],
               ),
             ),

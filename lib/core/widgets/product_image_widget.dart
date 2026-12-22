@@ -1,8 +1,22 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 import '../services/image_storage_service.dart';
+import '../theme/app_theme.dart';
+
+Uint8List _decodeBase64ImageData(String imageData) {
+  final base64Data = imageData.contains(',')
+      ? imageData.substring(imageData.indexOf(',') + 1)
+      : imageData;
+  try {
+    return base64Decode(base64Data);
+  } catch (_) {
+    return base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==');
+  }
+}
 
 class ProductImageWidget extends StatefulWidget {
   final String imageUrl;
@@ -32,8 +46,10 @@ class ProductImageWidget extends StatefulWidget {
 
 class _ProductImageWidgetState extends State<ProductImageWidget> {
   String? _processedImageUrl;
+  Uint8List? _processedImageBytes;
   bool _isLoading = true;
   bool _hasError = false;
+  int _requestGeneration = 0;
 
   @override
   void initState() {
@@ -50,29 +66,45 @@ class _ProductImageWidgetState extends State<ProductImageWidget> {
   }
 
   Future<void> _processImage() async {
+    final generation = ++_requestGeneration;
     setState(() {
       _isLoading = true;
       _hasError = false;
     });
 
     try {
-      final processedUrl =
-          await ImageStorageService.getImageWithFallback(widget.imageUrl);
-      if (mounted) {
+      final input = widget.imageUrl;
+      final isDirectImage = input.startsWith('http://') ||
+          input.startsWith('https://') ||
+          input.startsWith('data:image/');
+      final processedUrl = isDirectImage
+          ? input
+          : await ImageStorageService.getImageWithFallback(input);
+      final imageBytes = processedUrl.startsWith('data:image/')
+          ? await compute(_decodeBase64ImageData, processedUrl)
+          : null;
+      if (mounted && generation == _requestGeneration) {
         setState(() {
           _processedImageUrl = processedUrl;
+          _processedImageBytes = imageBytes;
           _isLoading = false;
         });
       }
     } catch (e) {
       print('Error processing image: $e');
-      if (mounted) {
+      if (mounted && generation == _requestGeneration) {
         setState(() {
           _hasError = true;
           _isLoading = false;
         });
       }
     }
+  }
+
+  @override
+  void dispose() {
+    _requestGeneration++;
+    super.dispose();
   }
 
   @override
@@ -93,12 +125,13 @@ class _ProductImageWidgetState extends State<ProductImageWidget> {
       width: widget.width,
       height: widget.height,
       decoration: BoxDecoration(
-        color: Colors.grey[300],
+        color: AppTheme.cardColor,
         borderRadius: widget.borderRadius,
       ),
       child: widget.placeholder ??
           const Center(
-            child: CircularProgressIndicator(),
+            child: Icon(Icons.image_outlined,
+                color: AppTheme.primaryColor, size: 26),
           ),
     );
   }
@@ -108,15 +141,15 @@ class _ProductImageWidgetState extends State<ProductImageWidget> {
       width: widget.width,
       height: widget.height,
       decoration: BoxDecoration(
-        color: Colors.grey[300],
+        color: AppTheme.cardColor,
         borderRadius: widget.borderRadius,
       ),
       child: widget.errorWidget ??
           const Center(
             child: Icon(
               Icons.image_not_supported,
-              color: Colors.grey,
-              size: 48,
+              color: AppTheme.primaryColor,
+              size: 34,
             ),
           ),
     );
@@ -138,9 +171,11 @@ class _ProductImageWidgetState extends State<ProductImageWidget> {
         child: ClipRRect(
           borderRadius: widget.borderRadius ?? BorderRadius.zero,
           child: Image.memory(
-            _decodeBase64Image(imageUrl),
+            _processedImageBytes ?? Uint8List(0),
             width: widget.width,
             height: widget.height,
+            cacheWidth: _cacheDimension(widget.width),
+            cacheHeight: _cacheDimension(widget.height),
             fit: widget.fit,
             errorBuilder: (context, error, stackTrace) {
               return _buildErrorWidget();
@@ -168,12 +203,8 @@ class _ProductImageWidgetState extends State<ProductImageWidget> {
             placeholder: (context, url) => _buildLoadingWidget(),
             errorWidget: (context, url, error) => _buildErrorWidget(),
             // Cache settings for better performance
-            memCacheWidth: (widget.width != null && widget.width!.isFinite)
-                ? widget.width!.toInt()
-                : null,
-            memCacheHeight: (widget.height != null && widget.height!.isFinite)
-                ? widget.height!.toInt()
-                : null,
+            memCacheWidth: _cacheDimension(widget.width),
+            memCacheHeight: _cacheDimension(widget.height),
           ),
         ),
       );
@@ -183,20 +214,12 @@ class _ProductImageWidgetState extends State<ProductImageWidget> {
     }
   }
 
-  Uint8List _decodeBase64Image(String base64String) {
-    try {
-      // Remove data URL prefix if present
-      final base64Data = base64String.contains(',')
-          ? base64String.split(',')[1]
-          : base64String;
-
-      return base64Decode(base64Data);
-    } catch (e) {
-      print('Error decoding base64 image: $e');
-      // Return a minimal 1x1 transparent pixel
-      return base64Decode(
-          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==');
-    }
+  int? _cacheDimension(double? logicalDimension) {
+    if (logicalDimension == null || !logicalDimension.isFinite) return null;
+    return (logicalDimension * MediaQuery.devicePixelRatioOf(context))
+        .round()
+        .clamp(1, 4096)
+        .toInt();
   }
 }
 

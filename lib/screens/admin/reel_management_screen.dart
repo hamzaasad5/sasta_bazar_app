@@ -1,6 +1,6 @@
+import '../../core/routes/app_navigation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../core/routes/app_router.dart';
 import '../../core/theme/app_theme.dart';
@@ -30,14 +30,27 @@ class _ReelManagementScreenState extends State<ReelManagementScreen> {
 
   String? _selectedVideoPath;
   bool _isLoading = false;
+  double? _videoUploadProgress;
   Reel? _editingReel;
+  VoidCallback? _editorRefresh;
+
+  void _refreshEditor([VoidCallback? update]) {
+    update?.call();
+    final refreshEditor = _editorRefresh;
+    if (refreshEditor != null) {
+      refreshEditor();
+    } else if (mounted) {
+      setState(() {});
+    }
+  }
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<ReelProvider>().loadReels();
-      context.read<CategoryProvider>().loadCategories();
+      if (!mounted) return;
+      context.read<ReelProvider>().ensureLoaded();
+      context.read<CategoryProvider>().ensureLoaded();
     });
   }
 
@@ -66,7 +79,8 @@ class _ReelManagementScreenState extends State<ReelManagementScreen> {
         ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => context.push(AppRoutesConst.adminDashboard),
+          onPressed: () => AppNavigation.back(context,
+              fallback: AppRoutesConst.adminDashboard),
         ),
         actions: [
           IconButton(
@@ -306,349 +320,12 @@ class _ReelManagementScreenState extends State<ReelManagementScreen> {
     );
   }
 
-  void _showAddReelDialog() {
-    _resetForm();
-
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppTheme.cardColor,
-        title: Text(
-          _editingReel != null ? 'Edit Reel' : 'Add New Reel',
-          style: const TextStyle(color: Colors.white),
-        ),
-        content: SizedBox(
-          width: double.maxFinite,
-          height: 700, // Increased height for dialog
-          child: Form(
-            key: _formKey,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // Product Video Section
-                  const Text(
-                    'Product Video',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Container(
-                    height: 150,
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      color: Colors.grey[800],
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.grey[600]!),
-                    ),
-                    child: _selectedVideoPath != null
-                        ? ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
-                            child: ReelVideoWidget(
-                              videoUrl: _selectedVideoPath!,
-                              width: double.infinity,
-                              height: 150,
-                              fit: BoxFit.cover,
-                              autoPlay: false,
-                              showControls: true,
-                            ),
-                          )
-                        : Center(
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(
-                                  Icons.add,
-                                  size: 32,
-                                  color: Colors.grey[400],
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  'Add Video',
-                                  style: TextStyle(
-                                    color: Colors.grey[400],
-                                    fontSize: 14,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                  ),
-                  const SizedBox(height: 12),
-                  ElevatedButton.icon(
-                    onPressed: _isLoading ? null : _pickVideo,
-                    icon: const Icon(Icons.video_library),
-                    label: Text(_selectedVideoPath != null
-                        ? 'Video Selected'
-                        : 'Select Video'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: _selectedVideoPath != null
-                          ? Colors.green
-                          : AppTheme.primaryColor,
-                      foregroundColor: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-
-                  // Product Title
-                  TextFormField(
-                    controller: _titleController,
-                    style: const TextStyle(color: Colors.white),
-                    decoration: const InputDecoration(
-                      labelText: 'Product Title',
-                      labelStyle: TextStyle(color: Colors.grey),
-                      border: OutlineInputBorder(),
-                      enabledBorder: OutlineInputBorder(
-                        borderSide: BorderSide(color: Colors.grey),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderSide: BorderSide(color: AppTheme.primaryColor),
-                      ),
-                    ),
-                    validator: (value) {
-                      if (value == null || value.trim().isEmpty) {
-                        return 'Please enter a title';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 12),
-
-                  // Description
-                  TextFormField(
-                    controller: _descriptionController,
-                    style: const TextStyle(color: Colors.white),
-                    decoration: const InputDecoration(
-                      labelText: 'Description',
-                      labelStyle: TextStyle(color: Colors.grey),
-                      border: OutlineInputBorder(),
-                      enabledBorder: OutlineInputBorder(
-                        borderSide: BorderSide(color: Colors.grey),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderSide: BorderSide(color: AppTheme.primaryColor),
-                      ),
-                    ),
-                    maxLines: 2,
-                  ),
-                  const SizedBox(height: 12),
-
-                  // Price and Stock Row
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextFormField(
-                          controller: _priceController,
-                          style: const TextStyle(color: Colors.white),
-                          decoration: const InputDecoration(
-                            labelText: 'Price (Rs)',
-                            labelStyle: TextStyle(color: Colors.grey),
-                            border: OutlineInputBorder(),
-                            enabledBorder: OutlineInputBorder(
-                              borderSide: BorderSide(color: Colors.grey),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderSide:
-                                  BorderSide(color: AppTheme.primaryColor),
-                            ),
-                          ),
-                          keyboardType: TextInputType.number,
-                          validator: (value) {
-                            if (value == null || value.trim().isEmpty) {
-                              return 'Please enter price';
-                            }
-                            if (double.tryParse(value) == null) {
-                              return 'Please enter valid price';
-                            }
-                            return null;
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: TextFormField(
-                          controller: _stockController,
-                          style: const TextStyle(color: Colors.white),
-                          decoration: const InputDecoration(
-                            labelText: 'Stock Quantity',
-                            labelStyle: TextStyle(color: Colors.grey),
-                            border: OutlineInputBorder(),
-                            enabledBorder: OutlineInputBorder(
-                              borderSide: BorderSide(color: Colors.grey),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderSide:
-                                  BorderSide(color: AppTheme.primaryColor),
-                            ),
-                          ),
-                          keyboardType: TextInputType.number,
-                          validator: (value) {
-                            if (value == null || value.trim().isEmpty) {
-                              return 'Please enter stock';
-                            }
-                            if (int.tryParse(value) == null) {
-                              return 'Please enter valid stock';
-                            }
-                            return null;
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-
-                  // Category
-                  DropdownButtonFormField<String>(
-                    value: _categoryController.text.isEmpty
-                        ? null
-                        : _categoryController.text,
-                    style: const TextStyle(color: Colors.white),
-                    dropdownColor: AppTheme.surfaceColor,
-                    decoration: const InputDecoration(
-                      labelText: 'Category',
-                      labelStyle: TextStyle(color: Colors.grey),
-                      border: OutlineInputBorder(),
-                      enabledBorder: OutlineInputBorder(
-                        borderSide: BorderSide(color: Colors.grey),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderSide: BorderSide(color: AppTheme.primaryColor),
-                      ),
-                    ),
-                    items: context
-                        .read<CategoryProvider>()
-                        .categories
-                        .map((category) {
-                      return DropdownMenuItem(
-                        value: category,
-                        child: Text(category,
-                            style: const TextStyle(color: Colors.white)),
-                      );
-                    }).toList(),
-                    onChanged: (value) {
-                      if (value != null) {
-                        _categoryController.text = value;
-                      }
-                    },
-                    validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return 'Please select a category';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 12),
-
-                  // Available Sizes (comma-separated input)
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Available Sizes',
-                        style: TextStyle(
-                          color: Colors.grey,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      TextFormField(
-                        controller: _sizesInputController,
-                        style: const TextStyle(color: Colors.white),
-                        decoration: const InputDecoration(
-                          labelText: 'Enter sizes (comma-separated)',
-                          hintText: 'e.g., S, M, L or 30, 32, 34',
-                          labelStyle: TextStyle(color: Colors.grey),
-                          border: OutlineInputBorder(),
-                          enabledBorder: OutlineInputBorder(
-                            borderSide: BorderSide(color: Colors.grey),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderSide:
-                                BorderSide(color: AppTheme.primaryColor),
-                          ),
-                        ),
-                        onChanged: (value) {
-                          final parsed = value
-                              .split(RegExp(r'[;,]\s*|\s*,\s*'))
-                              .map((s) => s.trim())
-                              .where((s) => s.isNotEmpty)
-                              .toSet()
-                              .toList();
-                          setState(() {
-                            _selectedSizes = parsed;
-                          });
-                        },
-                        validator: (value) {
-                          final parsed = (value ?? '')
-                              .split(RegExp(r'[;,]\s*|\s*,\s*'))
-                              .map((s) => s.trim())
-                              .where((s) => s.isNotEmpty)
-                              .toList();
-                          if (parsed.isEmpty) {
-                            return 'Please enter at least one size';
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 8),
-                      if (_selectedSizes.isNotEmpty)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: AppTheme.primaryColor.withOpacity(0.1),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                              color: AppTheme.primaryColor.withOpacity(0.3),
-                              width: 1,
-                            ),
-                          ),
-                          child: Text(
-                            'Selected sizes: ${_selectedSizes.join(', ')}',
-                            style: TextStyle(
-                              color: AppTheme.primaryColor,
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      if (_selectedSizes.isEmpty)
-                        const Padding(
-                          padding: EdgeInsets.only(top: 4),
-                          child: Text(
-                            'Please select at least one size',
-                            style: TextStyle(color: Colors.red, fontSize: 12),
-                          ),
-                        ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: _isLoading ? null : _saveReel,
-            child: _isLoading
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : Text(_editingReel != null ? 'Update Reel' : 'Add Reel'),
-          ),
-        ],
-      ),
-    );
+  void _showAddReelDialog({bool reset = true}) {
+    if (reset) _resetForm();
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => _ReelEditorPage(owner: this),
+      fullscreenDialog: true,
+    ));
   }
 
   Future<void> _pickVideo() async {
@@ -657,54 +334,60 @@ class _ReelManagementScreenState extends State<ReelManagementScreen> {
       final XFile? video = await picker.pickVideo(source: ImageSource.gallery);
 
       if (video != null) {
-        setState(() {
+        if (!mounted) return;
+        final fileSize = await video.length();
+        if (fileSize > VideoStorageService.maximumUploadSizeBytes) {
+          final sizeInMb = (fileSize / (1024 * 1024)).toStringAsFixed(1);
+          _showToast(
+            'This video is $sizeInMb MB. Choose a video under 50 MB.',
+            isError: true,
+          );
+          return;
+        }
+        _refreshEditor(() {
           _isLoading = true;
+          _videoUploadProgress = 0;
         });
 
         try {
           print('Processing video: ${video.name}');
 
-          // Process video and store in Hive
-          final videoDataUrl =
-              await VideoStorageService.processAndStoreVideo(video);
+          final videoDataUrl = await VideoStorageService.processAndStoreVideo(
+            video,
+            onProgress: (progress) {
+              _refreshEditor(() => _videoUploadProgress = progress);
+            },
+          );
 
-          setState(() {
+          if (!mounted) return;
+          _refreshEditor(() {
             _selectedVideoPath = videoDataUrl;
             _isLoading = false;
+            _videoUploadProgress = null;
           });
 
           print('Video processed successfully');
 
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Video added successfully!'),
-              backgroundColor: Colors.green,
-            ),
-          );
+          _showToast('Video uploaded and ready to publish.');
         } catch (e) {
           print('Error processing video: $e');
-          setState(() {
+          if (!mounted) return;
+          _refreshEditor(() {
             _isLoading = false;
+            _videoUploadProgress = null;
           });
 
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Failed to process video: ${e.toString()}'),
-              backgroundColor: Colors.red,
-            ),
-          );
+          _showToast('Video upload failed: ${_friendlyError(e)}',
+              isError: true);
         }
       } else {
         print('No video selected');
       }
     } catch (e) {
       print('Error picking video: $e');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Error picking video: $e'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      if (!mounted) return;
+      _showToast('Could not open your videos. Please try again.',
+          isError: true);
     }
   }
 
@@ -715,27 +398,17 @@ class _ReelManagementScreenState extends State<ReelManagementScreen> {
 
     // Check if we have valid video URL
     if (_selectedVideoPath == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please select a video before saving'),
-          backgroundColor: Colors.orange,
-        ),
-      );
+      _showToast('Choose and upload a video before publishing.', isError: true);
       return;
     }
 
     // Check if at least one size is selected
     if (_selectedSizes.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please select at least one size'),
-          backgroundColor: Colors.orange,
-        ),
-      );
+      _showToast('Add at least one available size.', isError: true);
       return;
     }
 
-    setState(() {
+    _refreshEditor(() {
       _isLoading = true;
     });
 
@@ -762,13 +435,11 @@ class _ReelManagementScreenState extends State<ReelManagementScreen> {
           availableSizes: _selectedSizes,
           price: double.parse(_priceController.text.trim()),
           stockQuantity: int.parse(_stockController.text.trim()),
+          videoUrl: _selectedVideoPath != _editingReel!.videoUrl
+              ? _selectedVideoPath
+              : null,
         );
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Reel updated successfully!'),
-            backgroundColor: Colors.green,
-          ),
-        );
+        _showToast('Product reel updated successfully.');
       } else {
         // Add new reel
         await reelProvider.addReel(
@@ -782,27 +453,19 @@ class _ReelManagementScreenState extends State<ReelManagementScreen> {
           price: double.parse(_priceController.text.trim()),
           stockQuantity: int.parse(_stockController.text.trim()),
         );
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Reel added successfully!'),
-            backgroundColor: Colors.green,
-          ),
-        );
+        _showToast('Product reel published successfully.');
       }
 
       Navigator.of(context).pop();
     } catch (e) {
       print('Error saving reel: $e');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Error saving reel: $e'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      _showToast('Could not save the reel: ${_friendlyError(e)}',
+          isError: true);
     } finally {
-      setState(() {
-        _isLoading = false;
-      });
+      if (mounted)
+        _refreshEditor(() {
+          _isLoading = false;
+        });
     }
   }
 
@@ -831,13 +494,14 @@ class _ReelManagementScreenState extends State<ReelManagementScreen> {
     _selectedVideoPath = reel.videoUrl;
     _editingReel = reel;
 
-    _showAddReelDialog();
+    _showAddReelDialog(reset: false);
   }
 
   Future<void> _deleteReel(String reelId) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         backgroundColor: AppTheme.cardColor,
         title: const Text(
           'Delete Reel',
@@ -867,20 +531,308 @@ class _ReelManagementScreenState extends State<ReelManagementScreen> {
     if (confirmed == true) {
       try {
         await context.read<ReelProvider>().deleteReel(reelId);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Reel deleted successfully!'),
-            backgroundColor: Colors.green,
-          ),
-        );
+        _showToast('Product reel deleted.');
       } catch (e) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error deleting reel: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
+        _showToast('Could not delete the reel: ${_friendlyError(e)}',
+            isError: true);
       }
     }
+  }
+
+  void _showToast(String message, {bool isError = false}) {
+    final messenger = ScaffoldMessenger.of(context);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        duration: const Duration(seconds: 3),
+        backgroundColor: AppTheme.surfaceColor,
+        behavior: SnackBarBehavior.floating,
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 18),
+        content: Row(
+          children: [
+            Icon(
+              isError
+                  ? Icons.error_outline_rounded
+                  : Icons.check_circle_outline,
+              color: isError ? AppTheme.errorColor : AppTheme.primaryColor,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(message, style: const TextStyle(color: Colors.white)),
+            ),
+          ],
+        ),
+      ));
+  }
+
+  String _friendlyError(Object error) {
+    final text = error.toString();
+    if (text.contains('storage/unauthorized') ||
+        text.contains('permission-denied')) {
+      return 'Firebase Storage denied the upload. Check the Storage rules and admin role.';
+    }
+    if (text.contains('storage/bucket-not-found') ||
+        text.contains('no-default-bucket')) {
+      return 'Firebase Storage is not set up for this project yet.';
+    }
+    if (text.contains('storage/unknown') || text.contains('network')) {
+      return 'Check your internet connection and Firebase Storage setup.';
+    }
+    return text.replaceFirst('Exception: ', '').replaceFirst('Bad state: ', '');
+  }
+}
+
+class _ReelEditorPage extends StatefulWidget {
+  final _ReelManagementScreenState owner;
+  const _ReelEditorPage({required this.owner});
+
+  @override
+  State<_ReelEditorPage> createState() => _ReelEditorPageState();
+}
+
+class _ReelEditorPageState extends State<_ReelEditorPage> {
+  _ReelManagementScreenState get owner => widget.owner;
+
+  @override
+  void initState() {
+    super.initState();
+    owner._editorRefresh = () {
+      if (mounted) setState(() {});
+    };
+  }
+
+  @override
+  void dispose() {
+    owner._editorRefresh = null;
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isEditing = owner._editingReel != null;
+    final categories = owner.context.read<CategoryProvider>().categories;
+    return PopScope(
+      canPop: !owner._isLoading,
+      child: Scaffold(
+        backgroundColor: AppTheme.backgroundColor,
+        appBar: AppBar(
+          backgroundColor: AppTheme.backgroundColor,
+          title: Text(isEditing ? 'Edit product reel' : 'Upload product reel'),
+          leading: IconButton(
+            tooltip: 'Back',
+            onPressed: () => Navigator.of(context).maybePop(),
+            icon: const Icon(Icons.arrow_back_rounded),
+          ),
+        ),
+        body: SafeArea(
+          top: false,
+          child: Form(
+            key: owner._formKey,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: AppTheme.cardColor,
+                    borderRadius: BorderRadius.circular(18),
+                    border:
+                        Border.all(color: Colors.white.withValues(alpha: .06)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Product video',
+                          style: TextStyle(
+                              fontSize: 17, fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 4),
+                      const Text(
+                          'Choose a short video to showcase this product.',
+                          style: TextStyle(color: Colors.white60)),
+                      const SizedBox(height: 14),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(14),
+                        child: Container(
+                          height: 190,
+                          width: double.infinity,
+                          color: AppTheme.surfaceColor,
+                          child: owner._selectedVideoPath == null
+                              ? const Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(Icons.video_call_outlined,
+                                        size: 42, color: AppTheme.primaryColor),
+                                    SizedBox(height: 8),
+                                    Text('No video selected',
+                                        style:
+                                            TextStyle(color: Colors.white70)),
+                                  ],
+                                )
+                              : ReelVideoWidget(
+                                  videoUrl: owner._selectedVideoPath!,
+                                  width: double.infinity,
+                                  height: 190,
+                                  fit: BoxFit.cover,
+                                  autoPlay: false,
+                                  showControls: true,
+                                ),
+                        ),
+                      ),
+                      if (owner._videoUploadProgress != null) ...[
+                        const SizedBox(height: 12),
+                        LinearProgressIndicator(
+                            value: owner._videoUploadProgress,
+                            color: AppTheme.primaryColor),
+                        const SizedBox(height: 6),
+                        Text(
+                            'Uploading ${((owner._videoUploadProgress ?? 0) * 100).round()}%',
+                            style: const TextStyle(color: Colors.white70)),
+                      ],
+                      const SizedBox(height: 14),
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          onPressed: owner._isLoading ? null : owner._pickVideo,
+                          icon: const Icon(Icons.video_library_outlined),
+                          label: Text(owner._selectedVideoPath == null
+                              ? 'Choose video'
+                              : 'Replace video'),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      const Text('MP4, MOV or WebM · maximum 50 MB',
+                          style:
+                              TextStyle(color: Colors.white54, fontSize: 12)),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 20),
+                const Text('Product details',
+                    style:
+                        TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: owner._titleController,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: const InputDecoration(
+                      labelText: 'Product title',
+                      prefixIcon: Icon(Icons.title_rounded)),
+                  validator: (v) => v == null || v.trim().isEmpty
+                      ? 'Enter a product title'
+                      : null,
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: owner._descriptionController,
+                  textCapitalization: TextCapitalization.sentences,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                      labelText: 'Description',
+                      prefixIcon: Icon(Icons.notes_rounded),
+                      alignLabelWithHint: true),
+                ),
+                const SizedBox(height: 12),
+                Row(children: [
+                  Expanded(
+                      child: TextFormField(
+                    controller: owner._priceController,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    decoration: const InputDecoration(
+                        labelText: 'Price (PKR)',
+                        prefixIcon: Icon(Icons.currency_rupee_rounded)),
+                    validator: (v) => double.tryParse((v ?? '').trim()) == null
+                        ? 'Enter a valid price'
+                        : null,
+                  )),
+                  const SizedBox(width: 12),
+                  Expanded(
+                      child: TextFormField(
+                    controller: owner._stockController,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                        labelText: 'Stock',
+                        prefixIcon: Icon(Icons.inventory_2_outlined)),
+                    validator: (v) => int.tryParse((v ?? '').trim()) == null
+                        ? 'Enter valid stock'
+                        : null,
+                  )),
+                ]),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  initialValue:
+                      categories.contains(owner._categoryController.text)
+                          ? owner._categoryController.text
+                          : null,
+                  dropdownColor: AppTheme.surfaceColor,
+                  decoration: const InputDecoration(
+                      labelText: 'Category',
+                      prefixIcon: Icon(Icons.category_outlined)),
+                  items: categories
+                      .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) owner._categoryController.text = v;
+                  },
+                  validator: (v) =>
+                      v == null || v.isEmpty ? 'Choose a category' : null,
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: owner._sizesInputController,
+                  decoration: const InputDecoration(
+                      labelText: 'Available sizes',
+                      hintText: 'For example: S, M, L or 30, 32, 34',
+                      prefixIcon: Icon(Icons.straighten_rounded)),
+                  onChanged: (value) {
+                    owner._refreshEditor(() {
+                      owner._selectedSizes = value
+                          .split(RegExp(r'[,;]'))
+                          .map((s) => s.trim())
+                          .where((s) => s.isNotEmpty)
+                          .toSet()
+                          .toList();
+                    });
+                  },
+                  validator: (v) => (v ?? '')
+                          .split(RegExp(r'[,;]'))
+                          .where((s) => s.trim().isNotEmpty)
+                          .isEmpty
+                      ? 'Enter at least one size'
+                      : null,
+                ),
+                if (owner._selectedSizes.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text('Sizes: ${owner._selectedSizes.join(', ')}',
+                      style: const TextStyle(color: AppTheme.primaryColor)),
+                ],
+                const SizedBox(height: 24),
+              ],
+            ),
+          ),
+        ),
+        bottomNavigationBar: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            child: FilledButton.icon(
+              onPressed: owner._isLoading ? null : owner._saveReel,
+              icon: owner._isLoading
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2))
+                  : Icon(
+                      isEditing ? Icons.save_rounded : Icons.publish_rounded),
+              label: Text(owner._isLoading
+                  ? 'Please wait…'
+                  : isEditing
+                      ? 'Save changes'
+                      : 'Publish reel'),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

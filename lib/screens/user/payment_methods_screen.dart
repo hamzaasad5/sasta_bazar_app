@@ -1,5 +1,5 @@
+import '../../core/routes/app_navigation.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../../core/routes/app_router.dart';
 import '../../core/theme/app_theme.dart';
@@ -7,7 +7,6 @@ import '../../core/widgets/app_bar_logo_widget.dart';
 import '../../core/services/firebase_service.dart';
 import '../../core/providers/auth_provider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-
 
 class PaymentMethodsScreen extends StatefulWidget {
   const PaymentMethodsScreen({super.key});
@@ -42,7 +41,8 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
         title: const AppBarLogoWidget(),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () => context.push(AppRoutesConst.profile),
+          onPressed: () =>
+              AppNavigation.back(context, fallback: AppRoutesConst.profile),
         ),
         actions: [
           IconButton(
@@ -77,18 +77,18 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
           Expanded(
             child: _paymentMethods.isEmpty
                 ? const Center(
-              child: Text(
-                'No payment methods added yet.',
-                style: TextStyle(color: Colors.grey),
-              ),
-            )
+                    child: Text(
+                      'No payment methods added yet.',
+                      style: TextStyle(color: Colors.grey),
+                    ),
+                  )
                 : ListView.builder(
-              itemCount: _paymentMethods.length,
-              itemBuilder: (context, index) {
-                final payment = _paymentMethods[index];
-                return _buildPaymentCard(payment, index);
-              },
-            ),
+                    itemCount: _paymentMethods.length,
+                    itemBuilder: (context, index) {
+                      final payment = _paymentMethods[index];
+                      return _buildPaymentCard(payment, index);
+                    },
+                  ),
           ),
         ],
       ),
@@ -136,7 +136,8 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
             }
           },
           itemBuilder: (context) => [
-            const PopupMenuItem(value: 'default', child: Text('Set as Default')),
+            const PopupMenuItem(
+                value: 'default', child: Text('Set as Default')),
             const PopupMenuItem(value: 'delete', child: Text('Delete')),
           ],
         ),
@@ -304,10 +305,9 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
           .doc(uid)
           .collection('paymentMethods')
           .get();
+      if (!mounted) return;
       setState(() {
-        _paymentMethods = snapshot.docs
-            .map((d) => d.data() as Map<String, dynamic>)
-            .toList();
+        _paymentMethods = snapshot.docs.map((d) => d.data()).toList();
       });
     } catch (_) {}
   }
@@ -320,7 +320,8 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
     final newPayment = {
       'id': DateTime.now().millisecondsSinceEpoch.toString(),
       'type': _selectedPaymentType,
-      'name': _selectedPaymentType == 'bank' ? 'Bank Transfer' : 'Cash on Delivery',
+      'name':
+          _selectedPaymentType == 'bank' ? 'Bank Transfer' : 'Cash on Delivery',
       'details': _selectedPaymentType == 'bank'
           ? 'Meezan Bank - Adnan Baig'
           : 'Pay upon delivery',
@@ -354,6 +355,7 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         backgroundColor: AppTheme.surfaceColor,
         title: const Text('Delete Payment Method',
             style: TextStyle(color: Colors.white)),
@@ -401,9 +403,8 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
       }
     });
 
-    final coll = FirebaseService.usersCollection
-        .doc(uid)
-        .collection('paymentMethods');
+    final coll =
+        FirebaseService.usersCollection.doc(uid).collection('paymentMethods');
 
     for (final pm in _paymentMethods) {
       await coll.doc(pm['id']).set(pm, SetOptions(merge: true));
@@ -417,8 +418,6 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
     );
   }
 }
-
-
 
 // class PaymentMethodsScreen extends StatefulWidget {
 //   const PaymentMethodsScreen({super.key});
@@ -1071,4 +1070,3 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
 //     }
 //   }
 // }
-

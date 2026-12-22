@@ -1,9 +1,15 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import '../models/user_model.dart';
 import '../services/firebase_service.dart';
+import '../services/data_status.dart';
+import '../services/push_notification_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-class AuthProvider extends ChangeNotifier {
+class AuthProvider extends SafeChangeNotifier {
+  StreamSubscription<User?>? _authSubscription;
   User? _user;
   UserModel? _userModel;
   bool _isInitialized = false;
@@ -16,17 +22,15 @@ class AuthProvider extends ChangeNotifier {
   bool get isInitialized => _isInitialized;
   bool get isLoading => _isLoading;
   bool get isLoggedIn => _user != null;
-  // Fallback admin emails in case Firestore role is missing/incorrect
-  static const Set<String> _fallbackAdminEmails = {
-    'admin@demo.com',
-  };
-
-  bool get isAdmin {
-    final email = _user?.email?.toLowerCase();
-    final hasAdminEmail = email != null && _fallbackAdminEmails.contains(email);
-    return (_userModel?.role == 'admin') || hasAdminEmail;
-  }
+  bool get isAdmin =>
+      _userModel?.uid == _user?.uid && _userModel?.role == 'admin';
   String? get error => _error;
+
+  @override
+  void dispose() {
+    _authSubscription?.cancel();
+    super.dispose();
+  }
 
   void clearError() {
     _error = null;
@@ -34,7 +38,7 @@ class AuthProvider extends ChangeNotifier {
   }
 
   AuthProvider() {
-    _initialize();
+    retryInitialization();
   }
 
   String _getErrorMessage(FirebaseAuthException e) {
@@ -64,30 +68,31 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
+  Future<void>? _startup;
+  Future<void> retryInitialization() =>
+      _startup ??= _initialize().whenComplete(() => _startup = null);
+
   Future<void> _initialize() async {
+    _isLoading = true;
+    _isInitialized = false;
+    notifyListeners();
     try {
-      _isLoading = true;
-      notifyListeners();
-
-      // Listen to auth state changes
-      FirebaseService.auth.authStateChanges().listen(_onAuthStateChanged);
-
-      // Set initial user if already logged in - but don't wait for user model loading
       _user = FirebaseService.auth.currentUser;
-
-      // Set as initialized immediately - don't wait for Firestore operations
-      _isInitialized = true;
-      _isLoading = false;
-      notifyListeners();
-
-      // Load user model in background (non-blocking)
       if (_user != null) {
-        _loadUserModel().catchError((e) {
-          print('Background user model loading error: $e');
-        });
+        await _loadUserModel();
+        unawaited(PushNotificationService.registerCurrentDevice());
       }
-    } catch (e) {
-      print('Auth initialization error: $e');
+      await _authSubscription?.cancel();
+      _authSubscription = FirebaseService.auth
+          .authStateChanges()
+          .listen(_onAuthStateChanged, onError: (Object error) {
+        _error = dataErrorMessage(error);
+        notifyListeners();
+      });
+    } catch (error) {
+      _error = dataErrorMessage(error);
+      debugPrint('Auth restoration failed: $error');
+    } finally {
       _isInitialized = true;
       _isLoading = false;
       notifyListeners();
@@ -95,56 +100,45 @@ class AuthProvider extends ChangeNotifier {
   }
 
   void _onAuthStateChanged(User? user) async {
+    if (_user?.uid == user?.uid && (user == null || _userModel != null)) return;
     _user = user;
+    _userModel = null;
     if (user != null) {
       await _loadUserModel();
-    } else {
-      _userModel = null;
+      unawaited(PushNotificationService.registerCurrentDevice());
     }
     notifyListeners();
   }
 
   Future<void> _loadUserModel() async {
-    if (_user == null) return;
-
+    final loadingUser = _user;
+    if (loadingUser == null) return;
     try {
-      // Add timeout to prevent hanging
       final doc = await FirebaseService.usersCollection
-          .doc(_user!.uid)
+          .doc(loadingUser.uid)
           .get()
-          .timeout(const Duration(seconds: 10));
-
-      if (doc.exists) {
-        _userModel = UserModel.fromFirestore(doc);
-      } else {
-        // Create user document if it doesn't exist
-        _userModel = UserModel(
-          uid: _user!.uid,
-          name: _user!.displayName ?? '',
-          email: _user!.email ?? '',
-          role: 'user',
-          createdAt: DateTime.now(),
-        );
-
-        // Add timeout to set operation too
-        await FirebaseService.usersCollection
-            .doc(_user!.uid)
-            .set(_userModel!.toMap())
-            .timeout(const Duration(seconds: 10));
-      }
-      notifyListeners(); // Notify listeners after user model is loaded
-    } catch (e) {
-      print('Error loading user model: $e');
-      // Create a basic user model if Firestore fails
+          .timeout(const Duration(seconds: 6));
+      if (_user?.uid != loadingUser.uid) return;
+      _userModel = doc.exists
+          ? UserModel.fromFirestore(doc)
+          : UserModel(
+              uid: loadingUser.uid,
+              name: loadingUser.displayName ?? '',
+              email: loadingUser.email ?? '',
+              role: 'user',
+              createdAt: DateTime.now());
+    } catch (error) {
+      if (_user?.uid != loadingUser.uid) return;
+      _error = dataErrorMessage(error);
+      debugPrint('User profile read failed: $error');
       _userModel = UserModel(
-        uid: _user!.uid,
-        name: _user!.displayName ?? '',
-        email: _user!.email ?? '',
-        role: 'user',
-        createdAt: DateTime.now(),
-      );
-      notifyListeners();
+          uid: loadingUser.uid,
+          name: loadingUser.displayName ?? '',
+          email: loadingUser.email ?? '',
+          role: 'user',
+          createdAt: DateTime.now());
     }
+    notifyListeners();
   }
 
   Future<String?> signIn(String email, String password) async {
@@ -161,6 +155,7 @@ class AuthProvider extends ChangeNotifier {
       _user = credential.user;
       if (_user != null) {
         await _loadUserModel();
+        unawaited(PushNotificationService.registerCurrentDevice());
       }
 
       _isLoading = false;
@@ -222,6 +217,7 @@ class AuthProvider extends ChangeNotifier {
         await FirebaseService.usersCollection
             .doc(_user!.uid)
             .set(_userModel!.toMap());
+        unawaited(PushNotificationService.registerCurrentDevice());
       }
 
       _isLoading = false;
@@ -250,20 +246,33 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> signOut() async {
+  Future<bool> signOut() async {
+    _isLoading = true;
+    _error = null;
+    notifyListeners();
     try {
+      await PushNotificationService.unregisterCurrentDevice();
       await FirebaseService.auth.signOut();
+      try {
+        final preferences = await SharedPreferences.getInstance();
+        await preferences.remove('wishlist');
+      } catch (error) {
+        debugPrint('Could not clear local wishlist on sign out: $error');
+      }
       _user = null;
       _userModel = null;
-      notifyListeners();
+      return true;
     } catch (e) {
-      print('Error signing out: $e');
+      _error = dataErrorMessage(e);
+      debugPrint('Error signing out: $e');
+      return false;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
     }
   }
 
-  Future<void> logout() async {
-    await signOut(); // Added for compatibility
-  }
+  Future<bool> logout() => signOut();
 
   Future<String?> updateEmail(String newEmail) async {
     if (_user == null) return 'User not logged in';
@@ -437,28 +446,55 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> deleteAccount() async {
-    if (_user == null) return;
+  Future<String?> deleteAccount(String password) async {
+    final account = FirebaseService.auth.currentUser;
+    if (account == null) return 'You are not signed in.';
+    final email = account.email;
+    if (email == null || email.isEmpty) {
+      return 'Account deletion currently requires an email and password account.';
+    }
 
+    _isLoading = true;
+    _error = null;
+    notifyListeners();
     try {
-      _isLoading = true;
-      notifyListeners();
+      final credential =
+          EmailAuthProvider.credential(email: email, password: password);
+      await account.reauthenticateWithCredential(credential);
+      await FirebaseFunctions.instanceFor(region: 'asia-south1')
+          .httpsCallable('deleteMyAccount')
+          .call();
 
-      // Delete user document from Firestore
-      await FirebaseService.usersCollection.doc(_user!.uid).delete();
-
-      // Delete user from Firebase Auth
-      await _user!.delete();
-
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.remove('wishlist');
+      await FirebaseService.auth.signOut();
       _user = null;
       _userModel = null;
+      return null;
+    } on FirebaseAuthException catch (error) {
+      switch (error.code) {
+        case 'wrong-password':
+        case 'invalid-credential':
+          return 'The password is incorrect.';
+        case 'requires-recent-login':
+          return 'Please sign in again, then retry account deletion.';
+        default:
+          return error.message ?? 'Could not verify your account.';
+      }
+    } on FirebaseFunctionsException catch (error) {
+      debugPrint(
+          'Account deletion function failed (${error.code}): ${error.message}');
+      if (error.code == 'not-found' || error.code == 'unavailable') {
+        return 'Account deletion is temporarily unavailable. Please try again later or contact support.';
+      }
+      return error.message ??
+          'Could not delete your account. Please try again.';
+    } catch (error) {
+      debugPrint('Account deletion failed: $error');
+      return 'Could not delete your account. Please try again.';
+    } finally {
       _isLoading = false;
       notifyListeners();
-    } catch (e) {
-      _isLoading = false;
-      notifyListeners();
-      print('Error deleting account: $e');
-      rethrow;
     }
   }
 }

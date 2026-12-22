@@ -1,5 +1,5 @@
+import '../../core/routes/app_navigation.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import '../../core/routes/app_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_bar_logo_widget.dart';
@@ -12,7 +12,6 @@ class HelpSupportScreen extends StatefulWidget {
 }
 
 class _HelpSupportScreenState extends State<HelpSupportScreen> {
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -25,7 +24,8 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
         title: const AppBarLogoWidget(),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () => context.push(AppRoutesConst.profile),
+          onPressed: () =>
+              AppNavigation.back(context, fallback: AppRoutesConst.profile),
         ),
       ),
       body: SingleChildScrollView(
@@ -117,7 +117,6 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                       // TODO: Make phone call
                     },
                   ),
-
                 ],
               ),
             ),
@@ -235,6 +234,4 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
       ),
     );
   }
-
-
 }

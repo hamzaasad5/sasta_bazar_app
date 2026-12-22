@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/routes/app_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/providers/auth_provider.dart';
+import '../../core/constants/app_links.dart';
+import '../../core/providers/cart_provider.dart';
 import '../../core/providers/order_provider.dart';
 import '../../core/providers/wishlist_provider.dart';
 import '../../core/providers/review_provider.dart';
@@ -22,6 +25,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       final authProvider = context.read<AuthProvider>();
       final orderProvider = context.read<OrderProvider>();
       final wishlistProvider = context.read<WishlistProvider>();
@@ -31,15 +35,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (user != null) {
         orderProvider.loadUserOrders(user.uid);
         wishlistProvider.loadWishlist();
-        reviewProvider.loadReviews();
+        reviewProvider.loadUserReviews(user.uid);
       }
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
     return Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(
@@ -47,10 +49,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         elevation: 0,
         toolbarHeight: 70,
         title: const AppBarLogoWidget(),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => context.push(AppRoutesConst.home),
-        ),
+        automaticallyImplyLeading: false,
       ),
       body: Consumer<AuthProvider>(
         builder: (context, authProvider, _) {
@@ -117,9 +116,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
               border: Border.all(color: AppTheme.primaryColor, width: 2),
               image: user.photoURL != null
                   ? DecorationImage(
-                image: NetworkImage(user.photoURL!),
-                fit: BoxFit.cover,
-              )
+                      image: NetworkImage(user.photoURL!),
+                      fit: BoxFit.cover,
+                    )
                   : null,
             ),
             child: user.photoURL == null
@@ -165,8 +164,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
-              padding:
-              const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
             ),
           ),
         ],
@@ -186,13 +184,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
         builder: (context, orders, wishlist, reviews, _) {
           final user = context.read<AuthProvider>().currentUser;
           final reviewCount =
-          user != null ? reviews.getUserReviewCount(user.uid) : 0;
+              user != null ? reviews.getUserReviewCount(user.uid) : 0;
 
           return Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
               _buildStatItem('Orders', orders.userOrders.length.toString()),
-              _buildStatItem('Wishlist', wishlist.wishlistItems.length.toString()),
+              _buildStatItem(
+                  'Wishlist', wishlist.wishlistItems.length.toString()),
               _buildStatItem('Reviews', reviewCount.toString()),
             ],
           );
@@ -223,12 +222,38 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Widget _buildMenuCard(BuildContext context) {
     final items = [
-      {'icon': Icons.shopping_bag_outlined, 'title': 'My Orders', 'route': '/orders'},
-      {'icon': Icons.favorite_border, 'title': 'Wishlist', 'route': '/wishlist'},
-      {'icon': Icons.location_on_outlined, 'title': 'Addresses', 'route': '/addresses'},
-      {'icon': Icons.payment_outlined, 'title': 'Payment Methods', 'route': '/payment-methods'},
+      {
+        'icon': Icons.shopping_bag_outlined,
+        'title': 'My Orders',
+        'route': '/orders'
+      },
+      {
+        'icon': Icons.favorite_border,
+        'title': 'Wishlist',
+        'route': '/wishlist'
+      },
+      {
+        'icon': Icons.location_on_outlined,
+        'title': 'Addresses',
+        'route': '/addresses'
+      },
+      {
+        'icon': Icons.payment_outlined,
+        'title': 'Payment Methods',
+        'route': '/payment-methods'
+      },
       {'icon': Icons.help_outline, 'title': 'Help & Support', 'route': '/help'},
       {'icon': Icons.info_outline, 'title': 'About', 'route': '/about'},
+      {
+        'icon': Icons.privacy_tip_outlined,
+        'title': 'Privacy Policy',
+        'url': AppLinks.privacyPolicy,
+      },
+      {
+        'icon': Icons.security_outlined,
+        'title': 'Privacy & Security',
+        'route': AppRoutesConst.privacy,
+      },
     ];
 
     return Container(
@@ -262,7 +287,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
                 trailing: const Icon(Icons.arrow_forward_ios,
                     color: Colors.grey, size: 14),
-                onTap: () => context.push(item['route'] as String),
+                onTap: () {
+                  final url = item['url'];
+                  if (url is String) {
+                    _openExternalLink(context, url);
+                  } else {
+                    context.push(item['route'] as String);
+                  }
+                },
               ),
               if (item != items.last)
                 Divider(color: Colors.grey[800], indent: 70, height: 1),
@@ -271,6 +303,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
         }).toList(),
       ),
     );
+  }
+
+  Future<void> _openExternalLink(BuildContext context, String value) async {
+    try {
+      final opened = await launchUrl(Uri.parse(value),
+          mode: LaunchMode.externalApplication);
+      if (!opened && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not open the Privacy Policy.')),
+        );
+      }
+    } catch (error) {
+      debugPrint('Could not open profile link: $error');
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not open the Privacy Policy.')),
+        );
+      }
+    }
   }
 
   Widget _buildLogoutButton(BuildContext context, AuthProvider authProvider) {
@@ -294,7 +345,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-
   Widget _buildLoginPrompt() {
     return Center(
       child: Column(
@@ -312,7 +362,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void _showLogoutDialog(BuildContext context, AuthProvider authProvider) {
     showDialog(
       context: context,
-      builder: (_) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         backgroundColor: AppTheme.surfaceColor,
         title: const Text('Logout', style: TextStyle(color: Colors.white)),
         content: const Text(
@@ -321,25 +372,32 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(dialogContext),
             child: const Text('Cancel', style: TextStyle(color: Colors.grey)),
           ),
           TextButton(
             onPressed: () async {
-              Navigator.pop(context);
-              await authProvider.logout();
-              if (context.mounted) context.push(AppRoutesConst.login);
+              Navigator.pop(dialogContext);
+              final wishlistProvider = context.read<WishlistProvider>();
+              final cartProvider = context.read<CartProvider>();
+              final didSignOut = await authProvider.logout();
+              if (didSignOut) {
+                await wishlistProvider.clearWishlist();
+                cartProvider.clear();
+              } else if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                    content: Text(authProvider.error ??
+                        'Could not log out. Please try again.')));
+              }
             },
-            child: const Text('Logout', style: TextStyle(color: Colors.redAccent)),
+            child:
+                const Text('Logout', style: TextStyle(color: Colors.redAccent)),
           ),
         ],
       ),
     );
   }
 }
-
-
-
 
 // class ProfileScreen extends StatefulWidget {
 //   const ProfileScreen({Key? key}) : super(key: key);
@@ -365,7 +423,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 //       if (user != null) {
 //         orderProvider.loadUserOrders(user.uid);
 //         wishlistProvider.loadWishlist();
-//         reviewProvider.loadReviews();
+//         reviewProvider.loadUserReviews(user.uid);
 //       }
 //     });
 //   }
@@ -720,7 +778,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 //               Navigator.pop(context);
 //               await authProvider.logout();
 //               if (context.mounted) {
-//                 context.push(AppRoutesConst.login);
+//                 context.go(AppRoutesConst.login);
 //               }
 //             },
 //             child: const Text(

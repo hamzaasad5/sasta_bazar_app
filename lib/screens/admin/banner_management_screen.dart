@@ -1,5 +1,5 @@
+import '../../core/routes/app_navigation.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:sasta_bazar/core/routes/app_router.dart';
 import '../../core/theme/app_theme.dart';
@@ -20,11 +20,22 @@ class _BannerManagementScreenState extends State<BannerManagementScreen> {
   final _titleController = TextEditingController();
   final _descriptionController = TextEditingController();
   final _linkController = TextEditingController();
-  
+
   String? _selectedImagePath;
   bool _isLoading = false;
   bool _isAddingBanner = false;
   Map<String, dynamic>? _editingBanner;
+  VoidCallback? _editorRefresh;
+
+  void _refreshEditor([VoidCallback? update]) {
+    update?.call();
+    final refreshEditor = _editorRefresh;
+    if (refreshEditor != null) {
+      refreshEditor();
+    } else if (mounted) {
+      setState(() {});
+    }
+  }
 
   // Banners source (runtime + Firestore persistence)
   final List<Map<String, dynamic>> _banners = [];
@@ -56,7 +67,8 @@ class _BannerManagementScreenState extends State<BannerManagementScreen> {
         ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => context.push(AppRoutesConst.adminDashboard),
+          onPressed: () => AppNavigation.back(context,
+              fallback: AppRoutesConst.adminDashboard),
         ),
         actions: [
           IconButton(
@@ -113,11 +125,13 @@ class _BannerManagementScreenState extends State<BannerManagementScreen> {
             height: 200,
             width: double.infinity,
             decoration: BoxDecoration(
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(12)),
               color: Colors.grey[900],
             ),
             child: ClipRRect(
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(12)),
               child: ProductImageWidget(
                 imageUrl: banner['imageUrl'],
                 width: double.infinity,
@@ -126,7 +140,7 @@ class _BannerManagementScreenState extends State<BannerManagementScreen> {
               ),
             ),
           ),
-          
+
           // Banner Info
           Padding(
             padding: const EdgeInsets.all(16),
@@ -146,9 +160,10 @@ class _BannerManagementScreenState extends State<BannerManagementScreen> {
                       ),
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
-                        color: banner['isActive'] 
+                        color: banner['isActive']
                             ? Colors.green.withValues(alpha: 0.2)
                             : Colors.red.withValues(alpha: 0.2),
                         borderRadius: BorderRadius.circular(4),
@@ -188,7 +203,9 @@ class _BannerManagementScreenState extends State<BannerManagementScreen> {
                       child: ElevatedButton.icon(
                         onPressed: () => _toggleBannerStatus(banner),
                         icon: Icon(
-                          banner['isActive'] ? Icons.visibility_off : Icons.visibility,
+                          banner['isActive']
+                              ? Icons.visibility_off
+                              : Icons.visibility,
                           size: 16,
                         ),
                         label: FittedBox(
@@ -196,7 +213,8 @@ class _BannerManagementScreenState extends State<BannerManagementScreen> {
                           child: Text(banner['isActive'] ? 'Hide' : 'Show'),
                         ),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: banner['isActive'] ? Colors.orange : Colors.green,
+                          backgroundColor:
+                              banner['isActive'] ? Colors.orange : Colors.green,
                           foregroundColor: Colors.white,
                         ),
                       ),
@@ -235,178 +253,20 @@ class _BannerManagementScreenState extends State<BannerManagementScreen> {
   void _showEditBannerDialog(Map<String, dynamic> banner) {
     _editingBanner = banner;
     _isAddingBanner = false;
-    
+
     _titleController.text = banner['title'];
     _descriptionController.text = banner['description'];
     _linkController.text = banner['link'];
     _selectedImagePath = banner['imageUrl'];
-    
+
     _showBannerDialog();
   }
 
   void _showBannerDialog() {
-    showDialog(
-      context: context,
-      builder: (context) => Dialog(
-        backgroundColor: AppTheme.backgroundColor,
-        child: Container(
-          width: double.maxFinite,
-          constraints: const BoxConstraints(maxHeight: 500),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Header
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: AppTheme.surfaceColor,
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
-                ),
-                child: Row(
-                  children: [
-                    Text(
-                      _isAddingBanner ? 'Add New Banner' : 'Edit Banner',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const Spacer(),
-                    IconButton(
-                      icon: const Icon(Icons.close, color: Colors.white),
-                      onPressed: () => Navigator.pop(context),
-                    ),
-                  ],
-                ),
-              ),
-              
-              // Form
-              Expanded(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(16),
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      children: [
-                        // Image Section
-                        _buildImageSection(),
-                        const SizedBox(height: 16),
-                        
-                        // Title
-                        TextFormField(
-                          controller: _titleController,
-                          style: const TextStyle(color: Colors.white),
-                          decoration: const InputDecoration(
-                            labelText: 'Banner Title',
-                            labelStyle: TextStyle(color: Colors.grey),
-                            border: OutlineInputBorder(),
-                            enabledBorder: OutlineInputBorder(
-                              borderSide: BorderSide(color: Colors.grey),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderSide: BorderSide(color: AppTheme.primaryColor),
-                            ),
-                          ),
-                          validator: (value) {
-                            if (value == null || value.isEmpty) {
-                              return 'Please enter banner title';
-                            }
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: 16),
-                        
-                        // Description
-                        TextFormField(
-                          controller: _descriptionController,
-                          style: const TextStyle(color: Colors.white),
-                          maxLines: 2,
-                          decoration: const InputDecoration(
-                            labelText: 'Description',
-                            labelStyle: TextStyle(color: Colors.grey),
-                            border: OutlineInputBorder(),
-                            enabledBorder: OutlineInputBorder(
-                              borderSide: BorderSide(color: Colors.grey),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderSide: BorderSide(color: AppTheme.primaryColor),
-                            ),
-                          ),
-                          validator: (value) {
-                            if (value == null || value.isEmpty) {
-                              return 'Please enter banner description';
-                            }
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: 16),
-                        
-                        // Link
-                        TextFormField(
-                          controller: _linkController,
-                          style: const TextStyle(color: Colors.white),
-                          decoration: const InputDecoration(
-                            labelText: 'Link (Optional)',
-                            labelStyle: TextStyle(color: Colors.grey),
-                            border: OutlineInputBorder(),
-                            enabledBorder: OutlineInputBorder(
-                              borderSide: BorderSide(color: Colors.grey),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderSide: BorderSide(color: AppTheme.primaryColor),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              
-              // Actions
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: AppTheme.surfaceColor,
-                  borderRadius: const BorderRadius.vertical(bottom: Radius.circular(12)),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () => Navigator.pop(context),
-                        child: const Text('Cancel'),
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: ElevatedButton(
-                        onPressed: _isLoading ? null : _saveBanner,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppTheme.primaryColor,
-                          foregroundColor: Colors.black,
-                        ),
-                        child: _isLoading
-                            ? const SizedBox(
-                                height: 20,
-                                width: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  valueColor: AlwaysStoppedAnimation<Color>(Colors.black),
-                                ),
-                              )
-                            : Text(_isAddingBanner ? 'Add Banner' : 'Update Banner'),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => _BannerEditorPage(owner: this),
+      fullscreenDialog: true,
+    ));
   }
 
   Widget _buildImageSection() {
@@ -419,7 +279,7 @@ class _BannerManagementScreenState extends State<BannerManagementScreen> {
         ),
         const SizedBox(height: 8),
         GestureDetector(
-          onTap: _pickImage,
+          onTap: _isLoading ? null : _pickImage,
           child: Container(
             height: 150,
             width: double.infinity,
@@ -442,7 +302,8 @@ class _BannerManagementScreenState extends State<BannerManagementScreen> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.add_photo_alternate, color: Colors.grey, size: 48),
+                        Icon(Icons.add_photo_alternate,
+                            color: Colors.grey, size: 48),
                         SizedBox(height: 8),
                         Text(
                           'Tap to select image',
@@ -460,19 +321,22 @@ class _BannerManagementScreenState extends State<BannerManagementScreen> {
   Future<void> _pickImage() async {
     final ImagePicker picker = ImagePicker();
     final XFile? image = await picker.pickImage(source: ImageSource.gallery);
-    
+
     if (image != null) {
+      _refreshEditor(() => _isLoading = true);
       try {
         // Store banner image in Hive as base64 data URL (same mechanism as products)
         final dataUrl = await ImageStorageService.processAndStoreImage(image);
-        setState(() {
+        _refreshEditor(() {
           // Save the Hive key so we can retrieve data later; also usable as network/data URL
           _selectedImagePath = dataUrl;
         });
       } catch (e) {
-        setState(() {
+        _refreshEditor(() {
           _selectedImagePath = image.path; // fall back to local path
         });
+      } finally {
+        if (mounted) _refreshEditor(() => _isLoading = false);
       }
     }
   }
@@ -492,13 +356,14 @@ class _BannerManagementScreenState extends State<BannerManagementScreen> {
       return;
     }
 
-    setState(() {
+    _refreshEditor(() {
       _isLoading = true;
     });
 
     try {
       final banner = {
-        'id': _editingBanner?['id'] ?? DateTime.now().millisecondsSinceEpoch.toString(),
+        'id': _editingBanner?['id'] ??
+            DateTime.now().millisecondsSinceEpoch.toString(),
         'title': _titleController.text.trim(),
         'description': _descriptionController.text.trim(),
         // Store the Hive key/dataUrl; user client resolves via BannerProvider
@@ -509,9 +374,7 @@ class _BannerManagementScreenState extends State<BannerManagementScreen> {
       };
 
       // Persist to Firestore so the user panel can read via BannerProvider
-      await FirebaseService.bannersCollection
-          .doc(banner['id'])
-          .set({
+      await FirebaseService.bannersCollection.doc(banner['id']).set({
         'title': banner['title'],
         'description': banner['description'],
         'imageURL': banner['imageUrl'],
@@ -524,18 +387,21 @@ class _BannerManagementScreenState extends State<BannerManagementScreen> {
       if (_isAddingBanner) {
         _banners.add(banner);
       } else {
-        final index = _banners.indexWhere((b) => b['id'] == _editingBanner!['id']);
+        final index =
+            _banners.indexWhere((b) => b['id'] == _editingBanner!['id']);
         if (index != -1) {
           _banners[index] = banner;
         }
       }
 
       Navigator.pop(context);
-      setState(() {});
-      
+      _refreshEditor();
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(_isAddingBanner ? 'Banner added successfully!' : 'Banner updated successfully!'),
+          content: Text(_isAddingBanner
+              ? 'Banner added successfully!'
+              : 'Banner updated successfully!'),
           backgroundColor: Colors.green,
         ),
       );
@@ -547,9 +413,10 @@ class _BannerManagementScreenState extends State<BannerManagementScreen> {
         ),
       );
     } finally {
-      setState(() {
-        _isLoading = false;
-      });
+      if (mounted)
+        _refreshEditor(() {
+          _isLoading = false;
+        });
     }
   }
 
@@ -575,7 +442,9 @@ class _BannerManagementScreenState extends State<BannerManagementScreen> {
             'id': d.id,
             'title': data['title'] ?? '',
             'description': data['description'] ?? '',
-            'imageUrl': ImageStorageService.getImageData(data['imageURL'] ?? '') ?? (data['imageURL'] ?? ''),
+            'imageUrl':
+                ImageStorageService.getImageData(data['imageURL'] ?? '') ??
+                    (data['imageURL'] ?? ''),
             'link': data['link'],
             'isActive': data['isActive'] ?? true,
             'createdAt': (data['createdAt'] is Timestamp)
@@ -594,10 +463,11 @@ class _BannerManagementScreenState extends State<BannerManagementScreen> {
     setState(() {
       banner['isActive'] = !banner['isActive'];
     });
-    
+
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Banner ${banner['isActive'] ? 'activated' : 'deactivated'} successfully!'),
+        content: Text(
+            'Banner ${banner['isActive'] ? 'activated' : 'deactivated'} successfully!'),
         backgroundColor: Colors.green,
       ),
     );
@@ -607,6 +477,7 @@ class _BannerManagementScreenState extends State<BannerManagementScreen> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         backgroundColor: AppTheme.surfaceColor,
         title: const Text(
           'Delete Banner',
@@ -640,4 +511,142 @@ class _BannerManagementScreenState extends State<BannerManagementScreen> {
       ),
     );
   }
+}
+
+class _BannerEditorPage extends StatefulWidget {
+  final _BannerManagementScreenState owner;
+  const _BannerEditorPage({required this.owner});
+
+  @override
+  State<_BannerEditorPage> createState() => _BannerEditorPageState();
+}
+
+class _BannerEditorPageState extends State<_BannerEditorPage> {
+  _BannerManagementScreenState get owner => widget.owner;
+
+  @override
+  void initState() {
+    super.initState();
+    owner._editorRefresh = () {
+      if (mounted) setState(() {});
+    };
+  }
+
+  @override
+  void dispose() {
+    owner._editorRefresh = null;
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+        canPop: !owner._isLoading,
+        child: Scaffold(
+          backgroundColor: AppTheme.backgroundColor,
+          appBar: AppBar(
+            backgroundColor: AppTheme.backgroundColor,
+            title: Text(owner._isAddingBanner ? 'Add banner' : 'Edit banner'),
+            leading: IconButton(
+              tooltip: 'Back',
+              onPressed: () => Navigator.of(context).maybePop(),
+              icon: const Icon(Icons.arrow_back_rounded),
+            ),
+          ),
+          body: SafeArea(
+            top: false,
+            child: Form(
+              key: owner._formKey,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: AppTheme.cardColor,
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('Banner artwork',
+                            style: TextStyle(
+                                fontSize: 17, fontWeight: FontWeight.w700)),
+                        const SizedBox(height: 12),
+                        owner._buildImageSection(),
+                        if (owner._isLoading) ...[
+                          const SizedBox(height: 12),
+                          const LinearProgressIndicator(
+                              color: AppTheme.primaryColor),
+                          const SizedBox(height: 6),
+                          const Text('Preparing image…',
+                              style: TextStyle(color: Colors.white70)),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  const Text('Banner details',
+                      style:
+                          TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: owner._titleController,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: const InputDecoration(
+                        labelText: 'Banner title',
+                        prefixIcon: Icon(Icons.title_rounded)),
+                    validator: (v) => v == null || v.trim().isEmpty
+                        ? 'Enter a banner title'
+                        : null,
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: owner._descriptionController,
+                    textCapitalization: TextCapitalization.sentences,
+                    maxLines: 3,
+                    decoration: const InputDecoration(
+                        labelText: 'Description',
+                        prefixIcon: Icon(Icons.notes_rounded),
+                        alignLabelWithHint: true),
+                    validator: (v) => v == null || v.trim().isEmpty
+                        ? 'Enter a description'
+                        : null,
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: owner._linkController,
+                    keyboardType: TextInputType.url,
+                    decoration: const InputDecoration(
+                        labelText: 'Link (optional)',
+                        prefixIcon: Icon(Icons.link_rounded)),
+                  ),
+                  const SizedBox(height: 24),
+                ],
+              ),
+            ),
+          ),
+          bottomNavigationBar: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              child: FilledButton.icon(
+                onPressed: owner._isLoading ? null : owner._saveBanner,
+                icon: owner._isLoading
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2))
+                    : Icon(owner._isAddingBanner
+                        ? Icons.add_rounded
+                        : Icons.save_rounded),
+                label: Text(owner._isLoading
+                    ? 'Please wait…'
+                    : owner._isAddingBanner
+                        ? 'Publish banner'
+                        : 'Save changes'),
+              ),
+            ),
+          ),
+        ),
+      );
 }

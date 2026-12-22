@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models/product_model.dart';
@@ -128,7 +129,10 @@ class ShopProductCard extends StatelessWidget {
                   child: Stack(fit: StackFit.expand, children: [
                 if (product.images.isNotEmpty)
                   ProductImageWidget(
-                      imageUrl: product.images.first, fit: BoxFit.cover)
+                      imageUrl: product.images.first,
+                      width: shopGridItemWidth(context),
+                      height: 260,
+                      fit: BoxFit.cover)
                 else
                   const ColoredBox(
                       color: AppTheme.cardColor,
@@ -202,6 +206,19 @@ class ShopProductCard extends StatelessWidget {
                       ])),
             ])),
       );
+}
+
+double shopGridItemWidth(BuildContext context) {
+  final viewportWidth = math.min(MediaQuery.of(context).size.width, 1200.0);
+  final crossAxisExtent = math.max(1.0, viewportWidth - 40);
+  final columns = crossAxisExtent < 320
+      ? 1
+      : crossAxisExtent < 700
+          ? 2
+          : crossAxisExtent < 1000
+              ? 3
+              : 4;
+  return (crossAxisExtent - 14 * (columns - 1)) / columns;
 }
 
 SliverGridDelegate shopGridDelegate(BuildContext context, double width) {

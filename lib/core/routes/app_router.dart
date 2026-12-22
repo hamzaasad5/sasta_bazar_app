@@ -1,5 +1,7 @@
 import 'package:go_router/go_router.dart';
-import 'package:provider/provider.dart';
+import 'app_navigation.dart';
+import '../../screens/user/notifications_screen.dart';
+import '../../screens/user/privacy_security_screen.dart';
 import '../../core/providers/auth_provider.dart';
 import '../../screens/admin/settings_management_screen.dart';
 import '../../screens/common/loading_screen.dart';
@@ -31,9 +33,6 @@ import '../../screens/admin/reel_management_screen.dart';
 import '../../screens/admin/notification_management_screen.dart';
 import '../../screens/admin/category_management_screen.dart';
 
-
-
-
 /// Centralized route constants
 class AppRoutesConst {
   AppRoutesConst._();
@@ -64,6 +63,8 @@ class AppRoutesConst {
   static const String editProfile = '/edit-profile';
   static const String profile = '/profile';
   static const String search = '/search';
+  static const String notifications = '/notifications';
+  static const String privacy = '/privacy-security';
 
   // Admin
   static const String adminDashboard = '/admin/dashboard';
@@ -79,397 +80,200 @@ class AppRoutesConst {
 
 /// AppRouter using GoRouter
 class AppRouter {
-  static final GoRouter router = GoRouter(
-    initialLocation: AppRoutesConst.loading,
-    redirect: (context, state) {
-      try {
-        final authProvider = Provider.of<AuthProvider>(context, listen: false);
-        final currentPath = state.uri.path;
-
-        print(
-            'Router: Redirect check - path: $currentPath, initialized: ${authProvider.isInitialized}');
-
-        if (currentPath == AppRoutesConst.loading) return null;
-        if (!authProvider.isInitialized) return AppRoutesConst.loading;
-
-        final isLoggedIn = authProvider.isLoggedIn;
-        final isAdmin = authProvider.isAdmin;
-
-        print(
-            'Router: Auth state - isLoggedIn: $isLoggedIn, isAdmin: $isAdmin');
-
-        if (!isLoggedIn &&
-            !currentPath.startsWith(AppRoutesConst.login) &&
-            !currentPath.startsWith(AppRoutesConst.register) &&
-            currentPath != AppRoutesConst.loading) {
-          return AppRoutesConst.login;
-        }
-
-        if (isLoggedIn &&
-            (currentPath == AppRoutesConst.login ||
-                currentPath == AppRoutesConst.register ||
-                currentPath == AppRoutesConst.splash)) {
-          return isAdmin ? AppRoutesConst.adminDashboard : AppRoutesConst.home;
-        }
-
-        if (isAdmin &&
-            !currentPath.startsWith('/admin') &&
-            currentPath != AppRoutesConst.splash &&
-            currentPath != AppRoutesConst.loading) {
-          return AppRoutesConst.adminDashboard;
-        }
-
-        if (!isAdmin && currentPath.startsWith('/admin')) {
-          return AppRoutesConst.home;
-        }
-
-        return null;
-      } catch (e) {
-        print('Router redirect error: $e');
-        return AppRoutesConst.loading;
-      }
-    },
-    routes: [
-      // Root route
-      GoRoute(
-        path: AppRoutesConst.splash,
-        redirect: (context, state) => AppRoutesConst.home,
-      ),
-
-      // Loading
-      GoRoute(
-        path: AppRoutesConst.loading,
-        builder: (context, state) => const LoadingScreen(),
-      ),
-
-      // Auth
-      GoRoute(
-        path: AppRoutesConst.login,
-        builder: (context, state) => const LoginScreen(),
-      ),
-      GoRoute(
-        path: AppRoutesConst.register,
-        builder: (context, state) => const RegisterScreen(),
-      ),
-
-      // User routes
-      GoRoute(
-        path: AppRoutesConst.home,
-        builder: (context, state) => const HomeScreen(),
-      ),
-      GoRoute(
-        path: AppRoutesConst.productDetail,
-        builder: (context, state) {
-          final productId = state.pathParameters['id']!;
-          return ProductDetailScreen(productId: productId);
+  static GoRouter create(AuthProvider auth, {List<RouteBase>? routes}) =>
+      GoRouter(
+        initialLocation: AppRoutesConst.loading,
+        refreshListenable: auth,
+        redirect: (context, state) {
+          final path = state.uri.path;
+          if (!auth.isInitialized) {
+            return path == AppRoutesConst.loading
+                ? null
+                : AppRoutesConst.loading;
+          }
+          // The splash handles its brief animation before navigating.
+          if (path == AppRoutesConst.loading) return null;
+          final isAuthPage =
+              path == AppRoutesConst.login || path == AppRoutesConst.register;
+          if (!auth.isLoggedIn) return isAuthPage ? null : AppRoutesConst.login;
+          if (isAuthPage || path == AppRoutesConst.splash) {
+            return auth.isAdmin
+                ? AppRoutesConst.adminDashboard
+                : AppRoutesConst.home;
+          }
+          if (auth.isAdmin && !path.startsWith('/admin')) {
+            return AppRoutesConst.adminDashboard;
+          }
+          if (!auth.isAdmin && path.startsWith('/admin')) {
+            return AppRoutesConst.home;
+          }
+          return null;
         },
-      ),
-      GoRoute(
-        path: AppRoutesConst.cart,
-        builder: (context, state) => const CartScreen(),
-      ),
-      GoRoute(
-        path: AppRoutesConst.checkout,
-        builder: (context, state) => const CheckoutScreen(),
-      ),
-      GoRoute(
-        path: AppRoutesConst.orders,
-        builder: (context, state) => const OrdersScreen(),
-      ),
-      GoRoute(
-        path: AppRoutesConst.products,
-        builder: (context, state) {
-          final initialCategory = state.uri.queryParameters['category'];
-          return ProductsScreen(initialCategory: initialCategory);
-        },
-      ),
-      GoRoute(
-        path: AppRoutesConst.categories,
-        builder: (context, state) => const CategoriesScreen(),
-      ),
-      GoRoute(
-        path: AppRoutesConst.reels,
-        builder: (context, state) => const ReelsScreen(),
-      ),
-      GoRoute(
-        path: AppRoutesConst.reelsSection,
-        builder: (context, state) => const ReelsSectionScreen(),
-      ),
-      GoRoute(
-        path: AppRoutesConst.wishlist,
-        builder: (context, state) => const WishlistScreen(),
-      ),
-      GoRoute(
-        path: AppRoutesConst.about,
-        builder: (context, state) => const AboutScreen(),
-      ),
-      GoRoute(
-        path: AppRoutesConst.help,
-        builder: (context, state) => const HelpSupportScreen(),
-      ),
-      GoRoute(
-        path: AppRoutesConst.addresses,
-        builder: (context, state) => const ShippingAddressesScreen(),
-      ),
-      GoRoute(
-        path: AppRoutesConst.paymentMethods,
-        builder: (context, state) => const PaymentMethodsScreen(),
-      ),
-      GoRoute(
-        path: AppRoutesConst.editProfile,
-        builder: (context, state) => const EditProfileScreen(),
-      ),
-      GoRoute(
-        path: AppRoutesConst.profile,
-        builder: (context, state) => const ProfileScreen(),
-      ),
-      GoRoute(
-        path: AppRoutesConst.search,
-        builder: (context, state) => const SearchScreen(),
-      ),
+        routes: routes ?? _routes,
+      );
 
-      // Admin routes
-      GoRoute(
-        path: AppRoutesConst.adminDashboard,
-        builder: (context, state) => const AdminDashboardScreen(),
-      ),
-      GoRoute(
-        path: AppRoutesConst.adminCategories,
-        builder: (context, state) => const CategoryManagementScreen(),
-      ),
-      GoRoute(
-        path: AppRoutesConst.adminProducts,
-        builder: (context, state) => const ProductManagementScreen(),
-      ),
-      GoRoute(
-        path: AppRoutesConst.adminOrders,
-        builder: (context, state) => const OrderManagementScreen(),
-      ),
-      GoRoute(
-        path: AppRoutesConst.adminAnalytics,
-        builder: (context, state) => const AnalyticsScreen(),
-      ),
-      GoRoute(
-        path: AppRoutesConst.adminBanners,
-        builder: (context, state) => const BannerManagementScreen(),
-      ),
-      GoRoute(
-        path: AppRoutesConst.adminReels,
-        builder: (context, state) => const ReelManagementScreen(),
-      ),
-      GoRoute(
-        path: AppRoutesConst.adminNotifications,
-        builder: (context, state) => const NotificationManagementScreen(),
-      ),
-      GoRoute(
-        path: AppRoutesConst.adminSettings,
-        builder: (context, state) => const SettingsManagementScreen(),
-      ),
-    ],
-  );
+  static final List<RouteBase> _routes = [
+    StatefulShellRoute.indexedStack(
+      builder: (context, state, shell) =>
+          ShopTabScope(shell: shell, child: shell),
+      branches: [
+        StatefulShellBranch(routes: [
+          GoRoute(
+            path: AppRoutesConst.home,
+            builder: (context, state) => const HomeScreen(),
+          )
+        ]),
+        StatefulShellBranch(routes: [
+          GoRoute(
+            path: AppRoutesConst.products,
+            builder: (context, state) {
+              final initialCategory = state.uri.queryParameters['category'];
+              return ProductsScreen(initialCategory: initialCategory);
+            },
+          )
+        ]),
+        StatefulShellBranch(routes: [
+          GoRoute(
+            path: AppRoutesConst.reelsSection,
+            builder: (context, state) => const ReelsSectionScreen(),
+          )
+        ]),
+        StatefulShellBranch(routes: [
+          GoRoute(
+            path: AppRoutesConst.cart,
+            builder: (context, state) => const CartScreen(),
+          )
+        ]),
+        StatefulShellBranch(routes: [
+          GoRoute(
+            path: AppRoutesConst.profile,
+            builder: (context, state) => const ProfileScreen(),
+          )
+        ])
+      ],
+    ),
+    GoRoute(
+        path: AppRoutesConst.notifications,
+        builder: (_, __) => const NotificationsScreen()),
+    GoRoute(
+        path: AppRoutesConst.privacy,
+        builder: (_, __) => const PrivacySecurityScreen()),
+    // Root route
+    GoRoute(
+      path: AppRoutesConst.splash,
+      redirect: (context, state) => AppRoutesConst.home,
+    ),
+
+    // Loading
+    GoRoute(
+      path: AppRoutesConst.loading,
+      builder: (context, state) => const LoadingScreen(),
+    ),
+
+    // Auth
+    GoRoute(
+      path: AppRoutesConst.login,
+      builder: (context, state) => const LoginScreen(),
+    ),
+    GoRoute(
+      path: AppRoutesConst.register,
+      builder: (context, state) => const RegisterScreen(),
+    ),
+
+    // User routes
+
+    GoRoute(
+      path: AppRoutesConst.productDetail,
+      builder: (context, state) {
+        final productId = state.pathParameters['id']!;
+        return ProductDetailScreen(productId: productId);
+      },
+    ),
+
+    GoRoute(
+      path: AppRoutesConst.checkout,
+      builder: (context, state) => const CheckoutScreen(),
+    ),
+    GoRoute(
+      path: AppRoutesConst.orders,
+      builder: (context, state) => const OrdersScreen(),
+    ),
+
+    GoRoute(
+      path: AppRoutesConst.categories,
+      builder: (context, state) => const CategoriesScreen(),
+    ),
+    GoRoute(
+      path: AppRoutesConst.reels,
+      builder: (context, state) => const ReelsScreen(),
+    ),
+
+    GoRoute(
+      path: AppRoutesConst.wishlist,
+      builder: (context, state) => const WishlistScreen(),
+    ),
+    GoRoute(
+      path: AppRoutesConst.about,
+      builder: (context, state) => const AboutScreen(),
+    ),
+    GoRoute(
+      path: AppRoutesConst.help,
+      builder: (context, state) => const HelpSupportScreen(),
+    ),
+    GoRoute(
+      path: AppRoutesConst.addresses,
+      builder: (context, state) => const ShippingAddressesScreen(),
+    ),
+    GoRoute(
+      path: AppRoutesConst.paymentMethods,
+      builder: (context, state) => const PaymentMethodsScreen(),
+    ),
+    GoRoute(
+      path: AppRoutesConst.editProfile,
+      builder: (context, state) => const EditProfileScreen(),
+    ),
+
+    GoRoute(
+      path: AppRoutesConst.search,
+      builder: (context, state) => const SearchScreen(),
+    ),
+
+    // Admin routes
+    GoRoute(
+      path: AppRoutesConst.adminDashboard,
+      builder: (context, state) => const AdminDashboardScreen(),
+    ),
+    GoRoute(
+      path: AppRoutesConst.adminCategories,
+      builder: (context, state) => const CategoryManagementScreen(),
+    ),
+    GoRoute(
+      path: AppRoutesConst.adminProducts,
+      builder: (context, state) => const ProductManagementScreen(),
+    ),
+    GoRoute(
+      path: AppRoutesConst.adminOrders,
+      builder: (context, state) => const OrderManagementScreen(),
+    ),
+    GoRoute(
+      path: AppRoutesConst.adminAnalytics,
+      builder: (context, state) => const AnalyticsScreen(),
+    ),
+    GoRoute(
+      path: AppRoutesConst.adminBanners,
+      builder: (context, state) => const BannerManagementScreen(),
+    ),
+    GoRoute(
+      path: AppRoutesConst.adminReels,
+      builder: (context, state) => const ReelManagementScreen(),
+    ),
+    GoRoute(
+      path: AppRoutesConst.adminNotifications,
+      builder: (context, state) => const NotificationManagementScreen(),
+    ),
+    GoRoute(
+      path: AppRoutesConst.adminSettings,
+      builder: (context, state) => const SettingsManagementScreen(),
+    ),
+  ];
 }
-
-
-// class AppRouter {
-//   static final GoRouter router = GoRouter(
-//     initialLocation: '/loading',
-//     redirect: (context, state) {
-//       try {
-//         final authProvider = Provider.of<AuthProvider>(context, listen: false);
-//         final currentPath = state.uri.path;
-//
-//         print(
-//             'Router: Redirect check - path: $currentPath, initialized: ${authProvider.isInitialized}');
-//
-//         // If on loading screen, let it handle the transition
-//         if (currentPath == '/loading') {
-//           return null; // Let loading screen handle the transition
-//         }
-//
-//         // Wait for auth to initialize
-//         if (!authProvider.isInitialized) {
-//           print('Router: Not initialized, redirecting to loading');
-//           return '/loading'; // Show loading screen while initializing
-//         }
-//
-//         final isLoggedIn = authProvider.isLoggedIn;
-//         final isAdmin = authProvider.isAdmin;
-//
-//         print(
-//             'Router: Auth state - isLoggedIn: $isLoggedIn, isAdmin: $isAdmin');
-//
-//         // If not logged in and trying to access protected routes
-//         if (!isLoggedIn &&
-//             !currentPath.startsWith('/login') &&
-//             !currentPath.startsWith('/register') &&
-//             currentPath != '/loading') {
-//           return '/login';
-//         }
-//
-//         // If logged in and on login/register page, redirect to appropriate dashboard
-//         if (isLoggedIn &&
-//             (currentPath == '/login' ||
-//                 currentPath == '/register' ||
-//                 currentPath == '/')) {
-//           return isAdmin ? '/admin/dashboard' : '/home';
-//         }
-//
-//         // If admin trying to access user routes
-//         if (isAdmin &&
-//             !currentPath.startsWith('/admin') &&
-//             currentPath != '/' &&
-//             currentPath != '/loading') {
-//           return '/admin/dashboard';
-//         }
-//
-//         // If user trying to access admin routes
-//         if (!isAdmin && currentPath.startsWith('/admin')) {
-//           return '/home';
-//         }
-//
-//         return null; // No redirect needed
-//       } catch (e) {
-//         print('Router redirect error: $e');
-//         // If there's an error, redirect to loading for safety
-//         return '/loading';
-//       }
-//     },
-//     routes: [
-//       // Root route - redirect to home
-//       GoRoute(
-//         path: '/',
-//         redirect: (context, state) => '/home',
-//       ),
-//
-//       // Loading route
-//       GoRoute(
-//         path: '/loading',
-//         builder: (context, state) => const LoadingScreen(),
-//       ),
-//
-//       // Auth routes
-//       GoRoute(
-//         path: '/login',
-//         builder: (context, state) => const LoginScreen(),
-//       ),
-//       GoRoute(
-//         path: '/register',
-//         builder: (context, state) => const RegisterScreen(),
-//       ),
-//
-//       // User routes
-//       GoRoute(
-//         path: '/home',
-//         builder: (context, state) => const HomeScreen(),
-//       ),
-//       GoRoute(
-//         path: '/product/:id',
-//         builder: (context, state) {
-//           final productId = state.pathParameters['id']!;
-//           return ProductDetailScreen(productId: productId);
-//         },
-//       ),
-//       GoRoute(
-//         path: '/cart',
-//         builder: (context, state) => const CartScreen(),
-//       ),
-//       GoRoute(
-//         path: '/checkout',
-//         builder: (context, state) => const CheckoutScreen(),
-//       ),
-//       GoRoute(
-//         path: '/orders',
-//         builder: (context, state) => const OrdersScreen(),
-//       ),
-//       GoRoute(
-//         path: '/products',
-//         builder: (context, state) {
-//           final initialCategory = state.uri.queryParameters['category'];
-//           return ProductsScreen(initialCategory: initialCategory);
-//         },
-//       ),
-//       GoRoute(
-//         path: '/categories',
-//         builder: (context, state) => const CategoriesScreen(),
-//       ),
-//       GoRoute(
-//         path: '/reels',
-//         builder: (context, state) => const ReelsScreen(),
-//       ),
-//       GoRoute(
-//         path: '/reels-section',
-//         builder: (context, state) => const ReelsSectionScreen(),
-//       ),
-//       GoRoute(
-//         path: '/wishlist',
-//         builder: (context, state) => const WishlistScreen(),
-//       ),
-//       GoRoute(
-//         path: '/about',
-//         builder: (context, state) => const AboutScreen(),
-//       ),
-//       GoRoute(
-//         path: '/help',
-//         builder: (context, state) => const HelpSupportScreen(),
-//       ),
-//       GoRoute(
-//         path: '/addresses',
-//         builder: (context, state) => const ShippingAddressesScreen(),
-//       ),
-//       GoRoute(
-//         path: '/payment-methods',
-//         builder: (context, state) => const PaymentMethodsScreen(),
-//       ),
-//       GoRoute(
-//         path: '/edit-profile',
-//         builder: (context, state) => const EditProfileScreen(),
-//       ),
-//       GoRoute(
-//         path: '/profile',
-//         builder: (context, state) => const ProfileScreen(),
-//       ),
-//       GoRoute(
-//         path: '/search',
-//         builder: (context, state) => const SearchScreen(),
-//       ),
-//
-//       // Admin routes
-//       GoRoute(
-//         path: '/admin/dashboard',
-//         builder: (context, state) => const AdminDashboardScreen(),
-//       ),
-//       GoRoute(
-//         path: '/admin/categories',
-//         builder: (context, state) => const CategoryManagementScreen(),
-//       ),
-//       GoRoute(
-//         path: '/admin/products',
-//         builder: (context, state) => const ProductManagementScreen(),
-//       ),
-//       GoRoute(
-//         path: '/admin/orders',
-//         builder: (context, state) => const OrderManagementScreen(),
-//       ),
-//       GoRoute(
-//         path: '/admin/analytics',
-//         builder: (context, state) => const AnalyticsScreen(),
-//       ),
-//       GoRoute(
-//         path: '/admin/banners',
-//         builder: (context, state) => const BannerManagementScreen(),
-//       ),
-//       GoRoute(
-//         path: '/admin/reels',
-//         builder: (context, state) => const ReelManagementScreen(),
-//       ),
-//       GoRoute(
-//         path: '/admin/notifications',
-//         builder: (context, state) => const NotificationManagementScreen(),
-//       ),
-//       GoRoute(
-//         path: '/admin/settings',
-//         builder: (context, state) => const SettingsManagementScreen(),
-//       ),
-//     ],
-//   );
-// }

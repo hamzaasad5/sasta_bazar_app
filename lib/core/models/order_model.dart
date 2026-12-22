@@ -12,6 +12,7 @@ class OrderModel {
   final String? phoneNumber;
   final DateTime createdAt;
   final DateTime? updatedAt;
+  final DateTime? deliveredAt;
 
   OrderModel({
     required this.id,
@@ -25,6 +26,7 @@ class OrderModel {
     this.phoneNumber,
     required this.createdAt,
     this.updatedAt,
+    this.deliveredAt,
   });
 
   factory OrderModel.fromFirestore(DocumentSnapshot doc) {
@@ -45,6 +47,11 @@ class OrderModel {
       updatedAt: data['updatedAt'] != null
           ? (data['updatedAt'] as Timestamp).toDate()
           : null,
+      deliveredAt: data['deliveredAt'] is Timestamp
+          ? (data['deliveredAt'] as Timestamp).toDate()
+          : data['deliveredAt'] is DateTime
+              ? data['deliveredAt'] as DateTime
+              : null,
     );
   }
 
@@ -60,6 +67,8 @@ class OrderModel {
       'phoneNumber': phoneNumber,
       'createdAt': Timestamp.fromDate(createdAt),
       'updatedAt': updatedAt != null ? Timestamp.fromDate(updatedAt!) : null,
+      'deliveredAt':
+          deliveredAt != null ? Timestamp.fromDate(deliveredAt!) : null,
     };
   }
 
@@ -75,6 +84,7 @@ class OrderModel {
     String? phoneNumber,
     DateTime? createdAt,
     DateTime? updatedAt,
+    DateTime? deliveredAt,
   }) {
     return OrderModel(
       id: id ?? this.id,
@@ -88,6 +98,7 @@ class OrderModel {
       phoneNumber: phoneNumber ?? this.phoneNumber,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      deliveredAt: deliveredAt ?? this.deliveredAt,
     );
   }
 }
@@ -119,7 +130,8 @@ class OrderItem {
       price: (map['price'] ?? 0).toDouble(),
       quantity: map['quantity'] ?? 0,
       size: map['size'] ?? 'Medium',
-      availableSizes: List<String>.from(map['availableSizes'] ?? ['S', 'M', 'L']),
+      availableSizes:
+          List<String>.from(map['availableSizes'] ?? ['S', 'M', 'L']),
     );
   }
 

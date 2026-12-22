@@ -1,7 +1,9 @@
+import '../../core/routes/app_router.dart';
+import '../../core/routes/app_navigation.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_bar_logo_widget.dart';
+import '../../core/services/push_notification_service.dart';
 
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
@@ -11,14 +13,53 @@ class NotificationsScreen extends StatefulWidget {
 }
 
 class _NotificationsScreenState extends State<NotificationsScreen> {
-  bool _pushNotifications = true;
+  bool _pushNotifications = PushNotificationService.isPushEnabled;
   bool _emailNotifications = true;
   bool _smsNotifications = false;
-  bool _orderUpdates = true;
-  bool _promotionalOffers = true;
+  bool _orderUpdates =
+      PushNotificationService.isPreferenceEnabled('orderUpdates');
+  bool _deliveryNotifications =
+      PushNotificationService.isPreferenceEnabled('deliveryNotifications');
+  bool _promotionalOffers =
+      PushNotificationService.isPreferenceEnabled('marketing');
   bool _priceAlerts = false;
-  bool _newProducts = true;
+  bool _newProducts = PushNotificationService.isPreferenceEnabled('marketing');
   bool _securityAlerts = true;
+
+  Future<void> _setPushNotifications(bool enabled) async {
+    try {
+      final result = await PushNotificationService.setPushEnabled(enabled);
+      if (!mounted) return;
+      setState(() => _pushNotifications = result);
+      if (enabled && !result) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+                'Allow notifications in your device settings to enable push.'),
+          ),
+        );
+      }
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not update push settings: $error')),
+      );
+    }
+  }
+
+  Future<void> _setPushPreference(
+      String key, bool value, void Function() applyUpdate) async {
+    try {
+      await PushNotificationService.setPreference(key, value);
+      if (mounted) setState(applyUpdate);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+            content: Text('Could not update notification setting: $error')),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -32,7 +73,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         title: const AppBarLogoWidget(),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () => context.push('/'),
+          onPressed: () =>
+              AppNavigation.back(context, fallback: AppRoutesConst.profile),
         ),
       ),
       body: SingleChildScrollView(
@@ -67,7 +109,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   'Push Notifications',
                   'Receive notifications on your device',
                   _pushNotifications,
-                  (value) => setState(() => _pushNotifications = value!),
+                  (value) {
+                    if (value != null) _setPushNotifications(value);
+                  },
                 ),
                 _buildNotificationTile(
                   'Email Notifications',
@@ -95,13 +139,23 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   'Order Updates',
                   'Get notified about order status changes',
                   _orderUpdates,
-                  (value) => setState(() => _orderUpdates = value!),
+                  (value) {
+                    if (value != null) {
+                      _setPushPreference(
+                          'orderUpdates', value, () => _orderUpdates = value);
+                    }
+                  },
                 ),
                 _buildNotificationTile(
                   'Delivery Notifications',
                   'Get notified when your order is delivered',
-                  _orderUpdates,
-                  (value) => setState(() => _orderUpdates = value!),
+                  _deliveryNotifications,
+                  (value) {
+                    if (value != null) {
+                      _setPushPreference('deliveryNotifications', value,
+                          () => _deliveryNotifications = value);
+                    }
+                  },
                 ),
               ],
             ),
@@ -117,13 +171,23 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   'Promotional Offers',
                   'Get notified about special offers and discounts',
                   _promotionalOffers,
-                  (value) => setState(() => _promotionalOffers = value!),
+                  (value) {
+                    if (value != null) {
+                      _setPushPreference(
+                          'marketing', value, () => _promotionalOffers = value);
+                    }
+                  },
                 ),
                 _buildNotificationTile(
                   'New Products',
                   'Get notified about new product arrivals',
                   _newProducts,
-                  (value) => setState(() => _newProducts = value!),
+                  (value) {
+                    if (value != null) {
+                      _setPushPreference(
+                          'marketing', value, () => _newProducts = value);
+                    }
+                  },
                 ),
                 _buildNotificationTile(
                   'Price Alerts',
@@ -195,9 +259,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  _buildFrequencyOption('Immediate', 'Get notifications as they happen', true),
-                  _buildFrequencyOption('Daily Digest', 'Receive a summary once per day', false),
-                  _buildFrequencyOption('Weekly Summary', 'Receive a summary once per week', false),
+                  _buildFrequencyOption(
+                      'Immediate', 'Get notifications as they happen', true),
+                  _buildFrequencyOption(
+                      'Daily Digest', 'Receive a summary once per day', false),
+                  _buildFrequencyOption('Weekly Summary',
+                      'Receive a summary once per week', false),
                 ],
               ),
             ),
@@ -249,11 +316,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           children: [
                             const Text(
                               'From',
-                              style: TextStyle(color: Colors.grey, fontSize: 14),
+                              style:
+                                  TextStyle(color: Colors.grey, fontSize: 14),
                             ),
                             const SizedBox(height: 8),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 8),
                               decoration: BoxDecoration(
                                 color: Colors.black.withOpacity(0.3),
                                 borderRadius: BorderRadius.circular(8),
@@ -274,11 +343,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           children: [
                             const Text(
                               'To',
-                              style: TextStyle(color: Colors.grey, fontSize: 14),
+                              style:
+                                  TextStyle(color: Colors.grey, fontSize: 14),
                             ),
                             const SizedBox(height: 8),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 8),
                               decoration: BoxDecoration(
                                 color: Colors.black.withOpacity(0.3),
                                 borderRadius: BorderRadius.circular(8),
@@ -327,7 +398,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     );
   }
 
-  Widget _buildNotificationSection(String title, IconData icon, List<Widget> children) {
+  Widget _buildNotificationSection(
+      String title, IconData icon, List<Widget> children) {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -416,13 +488,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         child: Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: isSelected 
+            color: isSelected
                 ? AppTheme.primaryColor.withOpacity(0.2)
                 : Colors.black.withOpacity(0.3),
             borderRadius: BorderRadius.circular(8),
             border: Border.all(
-              color: isSelected 
-                  ? AppTheme.primaryColor 
+              color: isSelected
+                  ? AppTheme.primaryColor
                   : AppTheme.primaryColor.withOpacity(0.2),
               width: isSelected ? 2 : 1,
             ),
@@ -436,7 +508,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     Text(
                       title,
                       style: TextStyle(
-                        color: isSelected ? AppTheme.primaryColor : Colors.white,
+                        color:
+                            isSelected ? AppTheme.primaryColor : Colors.white,
                         fontSize: 16,
                         fontWeight: FontWeight.w500,
                       ),
